@@ -1,0 +1,20 @@
+{
+  "web": {
+    "dependencies": ["@react-router/node", "isbot", "react", "react-dom", "react-router"],
+    "devDependencies": [
+      "@react-router/dev",
+      "@types/node",
+      "@types/react",
+      "@types/react-dom",
+      "typescript",
+      "vite"
+    ]
+  },
+  "backend": [
+    "github.com/jackc/pgx/v5",
+    "github.com/pgvector/pgvector-go",
+    "github.com/pressly/goose/v3",
+    "golang.org/x/crypto",
+    "google.golang.org/genai"
+  ]
+}
