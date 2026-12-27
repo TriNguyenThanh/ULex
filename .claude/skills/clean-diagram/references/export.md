@@ -31,7 +31,7 @@ If the user explicitly asks for "a screenshot of the whole page including the ca
 **Prefer the packaged helper.** From this skill's directory run:
 
 ```
-python3 scripts/export_svg.py <html-file> [<out.svg>] [--system-fonts]
+uv run python scripts/export_svg.py <html-file> [<out.svg>] [--system-fonts]
 ```
 
 `--system-fonts` skips the Google Fonts `@import` and carried `@font-face` declarations (step 5) so the SVG makes no network request; use it when the skin's font source is `system` (see [style-guide.md § Font source](style-guide.md#font-source)). The diagram CSS still carries over.

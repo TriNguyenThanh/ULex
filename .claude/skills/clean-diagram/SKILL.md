@@ -127,5 +127,5 @@ Before delivering any diagram:
 - Run self-check:
 
 ```bash
-python3 /home/trislord/.agents/skills/clean-diagram/scripts/self_check.py --offline <output.html>
+uv run python .claude/skills/clean-diagram/scripts/self_check.py --offline <output.html>
 ```
