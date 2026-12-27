@@ -43,7 +43,7 @@ Thiết kế chi tiết nằm ở `docs/system/thiet-ke.md` (interface, pipeline
 ## Không làm
 
 - Microservice, event bus, CQRS, framework DI, repository dùng chung.
-- OCR, chia sẻ sổ, trang quản trị, thêm link web/YouTube.
+- OCR, chia sẻ sổ, thêm link web/YouTube.
 - Tự động lấy dữ liệu từ thuvienphapluat.vn (điều khoản của họ cấm).
 - Index HNSW: mỗi sổ chỉ vài nghìn điều, quét hết là đủ.
 - Dùng câu trả lời của Gemini để train Qwen (điều khoản Gemini).

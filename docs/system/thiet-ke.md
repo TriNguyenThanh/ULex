@@ -46,7 +46,7 @@ ulex/
 
 | Module      | Trách nhiệm                     | Bảng sở hữu                                  |
 | ----------- | ------------------------------- | -------------------------------------------- |
-| `auth`      | Tài khoản, phiên                | users, sessions                              |
+| `auth`      | Tài khoản, phiên, quản trị      | users, sessions                              |
 | `notebook`  | Sổ, tài liệu, điều luật         | notebooks, documents, articles, catalog_laws |
 | `ingest`    | Đọc file, tách điều, tạo vector | -                                            |
 | `retrieval` | Tìm điều, điều dẫn chiếu        | -                                            |
@@ -173,6 +173,7 @@ CREATE TABLE users (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -272,16 +273,29 @@ POST   /api/auth/register
 POST   /api/auth/login
 POST   /api/auth/logout
 GET    /api/me
+PUT    /api/me/password
 GET    /api/notebooks
 POST   /api/notebooks
+DELETE /api/notebooks/{id}
 GET    /api/notebooks/{id}/documents
 POST   /api/notebooks/{id}/documents
 DELETE /api/documents/{id}
 POST   /api/notebooks/{id}/ask
 GET    /api/articles/{id}
+GET    /api/admin/users
+POST   /api/admin/users/{id}/temp-password
+DELETE /api/admin/users/{id}
 ```
 
 Đăng nhập bằng cookie `HttpOnly`, `SameSite=Lax`. Mật khẩu băm bcrypt.
+
+- `GET /api/me` trả cả `role` và `created_at`. `GET /api/notebooks` trả thêm số tài liệu của mỗi sổ.
+- `PUT /api/me/password` phải gửi đúng mật khẩu cũ.
+- Route `/api/admin/*` chỉ cho `role = 'admin'`, kiểm ở cả handler lẫn service. Tài khoản quản trị đầu tiên gán bằng SQL: `UPDATE users SET role = 'admin' WHERE email = '...';`
+- Danh sách người dùng: `httpapi` ghép tài khoản từ `auth` với số sổ từ `notebook`.
+- Mật khẩu tạm: sinh ngẫu nhiên, trả về đúng một lần, xoá mọi phiên của người đó. Không gửi email.
+- Quản trị viên không tự xoá tài khoản của mình.
+- Xoá sổ hoặc xoá người dùng phải xoá cả file trong `data/uploads/`; xoá người dùng thì `notebook` xoá các sổ trước, `auth` xoá tài khoản sau.
 
 `/ask` trả `application/x-ndjson`, mỗi dòng một sự kiện, flush sau mỗi dòng:
 
@@ -301,8 +315,13 @@ GET    /api/articles/{id}
 | Đường dẫn             | Nội dung                      |
 | --------------------- | ----------------------------- |
 | `/login`, `/register` | Tài khoản                     |
+| `/reset-password`     | Hướng dẫn lấy mật khẩu tạm    |
 | `/notebooks`          | Danh sách sổ                  |
 | `/notebooks/:id`      | Tài liệu, chat, xem điều luật |
+| `/settings`           | Đổi mật khẩu, giao diện       |
+| `/admin`              | Quản lý người dùng            |
+
+Nội dung và bố cục từng màn: [mo-ta-ui.md](mo-ta-ui.md).
 
 - `lib/api.ts` là nơi duy nhất gọi backend. `components/` chỉ hiển thị.
 - Tiến trình hỏi đáp dùng `useReducer`, bấm từng bước để xem chi tiết, có nút "Dừng".
