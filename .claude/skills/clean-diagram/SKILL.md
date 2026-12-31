@@ -24,7 +24,7 @@ Before drawing any diagram or chart, verify that the user's prompt and workspace
 
 ## 3. Complexity & Text Budget (Per Diagram)
 
-Global hard limits apply on top of the per-type rows in [references/layout-budget.md](references/layout-budget.md):
+Global hard limits apply on top of the per-type rows in [references/layout-budget.md](references/layout-budget.md). Exception: system overview diagrams follow §9, where completeness beats the node and arrow limits.
 
 | Element | Hard Limit |
 |---|---|
@@ -36,7 +36,7 @@ Global hard limits apply on top of the per-type rows in [references/layout-budge
 | Node title | Max 3–4 words (short noun phrase, no full sentences) |
 | Node sublabel | Optional, max 1 short line (`<= 30` chars); omit if redundant |
 | Explanatory prose in canvas | 0 (place explanations in surrounding prose, not inside boxes) |
-| Arrow label | Max 14 chars, ALL-CAPS ASCII mono, 6–10px gap from stroke; omit if flow is obvious |
+| Arrow label | Max 14 chars, 6–10px gap from stroke; omit if flow is obvious. Use the reader's language: Vietnamese in 11px sans; ALL-CAPS ASCII mono only for real technical tags |
 
 ## 4. Skin & Vietnamese-Safe Typography (Offline-Ready)
 
@@ -129,3 +129,32 @@ Before delivering any diagram:
 ```bash
 uv run python .claude/skills/clean-diagram/scripts/self_check.py --offline <output.html>
 ```
+
+- Screenshot the page and look at it (`google-chrome-stable --headless=new --screenshot=<png> file://<html>`). The self-check does not judge whether labels collide or the picture reads well.
+
+## 9. System Overview Diagrams
+
+Readers are teammates and graders who want to understand the system, not read its code.
+
+**Completeness**
+- List every module and every relationship from the design doc before drawing. Draw all of them.
+- One box per module. Never merge two modules or drop an arrow to fit the budget.
+- Tell the user which relationships you inferred and which the design leaves unclear.
+
+**What gets a box**
+- Inside the system boundary: our own modules. Outside: what they use (UI, models, database, file storage).
+- No box for a library or CLI tool inside one module (`pdftotext`); mention it at most in that module's sublabel.
+- No box for offline steps (training). Credit them in a footnote with the method used, and state only what is already done, or mark it as planned.
+- No port numbers, unless the diagram is about deployment.
+
+**Naming**
+- Title: plain Vietnamese function name, phrased as an action (`Quản lý sổ`, not `Sổ tài liệu`, which reads as storage).
+- Sublabel: the code or product name (`notebook`, `Qwen3`). Apply this to every box the same way.
+
+**Arrows**
+- An arrow means "who calls whom". When two modules point at the same box, label both with what each does (`lưu, đọc` / `xoá`).
+- For the main user flow, add dashed return arrows labelled with what comes back, and number the steps `1..n` in the labels.
+- Add a legend (solid = call, dashed = return) and one footnote line explaining the steps and any retry loop.
+
+**Layout**
+- Draw hubs that touch many modules (API gateway, database) as wide bars so their arrows stay straight.
