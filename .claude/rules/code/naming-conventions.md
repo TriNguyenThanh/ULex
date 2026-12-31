@@ -8,9 +8,11 @@
 | Cột | `snake_case` | `created_at`, `notebook_id` |
 | Khoá JSON | `snake_case` | `article_ids` |
 | Migration | `<số>_<ten>.sql` trong `backend/migrations/` | `00001_init.sql` |
-| Gói Go | một từ, chữ thường | `retrieval` |
-| File Go | chữ thường, nối `_`; test là `_test.go` | `split_articles.go` |
-| Interface | khai ở gói sử dụng, đặt theo việc | `Searcher`, `Judge`, `Writer` |
+| Package Python | một từ, chữ thường | `retrieval` |
+| File Python | chữ thường, nối `_`; test là `tests/test_<tên>.py` | `split_articles.py` |
+| Hàm, biến | `snake_case` | `find_articles` |
+| Class, Protocol | `PascalCase` | `QaService` |
+| Interface (`Protocol`) | khai ở gói sử dụng, đặt theo việc | `Searcher`, `Judge`, `Writer` |
 | Component React | PascalCase `.tsx` | `ArticlePanel.tsx` |
 | Module TypeScript khác | camelCase `.ts` | `api.ts` |
 | Đường dẫn API | `/api/<tài-nguyên>`, số nhiều | `/api/notebooks/{id}/ask` |

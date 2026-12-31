@@ -1,6 +1,6 @@
 ---
 name: database-schema-designer
-description: Thiết kế hoặc sửa bảng PostgreSQL + pgvector của ULex - khoá, ràng buộc, index, migration goose. Dùng khi thêm bảng, thêm cột, đổi quan hệ, tối ưu truy vấn hoặc rà lại schema.
+description: Thiết kế hoặc sửa bảng PostgreSQL + pgvector của ULex - khoá, ràng buộc, index, migration yoyo. Dùng khi thêm bảng, thêm cột, đổi quan hệ, tối ưu truy vấn hoặc rà lại schema.
 license: MIT
 ---
 
@@ -33,9 +33,10 @@ Schema đã thống nhất: `docs/system/thiet-ke.md` mục 8. Đổi khác vớ
 ## 4. Migration
 
 1. File mới `backend/migrations/<số>_<ten>.sql` theo [migration-template.sql](assets/templates/migration-template.sql).
-2. Chạy `goose` trên database dev / thử. Không chạy tay bằng psql.
-3. Sinh lại code `sqlc`.
+   Lệnh huỷ đặt ở file `<số>_<ten>.rollback.sql` cùng tên.
+2. Chạy `yoyo apply` trên database dev / thử. Không chạy tay bằng psql.
+3. Sửa câu SQL trong `repo.py` của module sở hữu cho khớp cột mới.
 
 ## 5. Kiểm
 
-Đi hết [schema-design-checklist.md](references/schema-design-checklist.md), rồi `go test ./...`.
+Đi hết [schema-design-checklist.md](references/schema-design-checklist.md), rồi `pytest`.

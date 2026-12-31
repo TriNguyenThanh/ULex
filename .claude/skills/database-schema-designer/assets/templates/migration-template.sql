@@ -1,6 +1,6 @@
--- <Migration này làm gì, vì sao>. Module sở hữu: backend/internal/<module>.
+-- <Migration này làm gì, vì sao>. Module sở hữu: backend/ulex/<module>.
+-- Lệnh huỷ đặt ở <số>_<ten>.rollback.sql: DROP TABLE table_names;
 
--- +goose Up
 CREATE TABLE table_names (
   id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   notebook_id BIGINT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
@@ -11,6 +11,3 @@ CREATE TABLE table_names (
 );
 -- Phục vụ: <truy vấn nào, file nào>.
 CREATE INDEX ON table_names (notebook_id);
-
--- +goose Down
-DROP TABLE table_names;

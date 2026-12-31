@@ -5,9 +5,11 @@ File mới đặt đúng chỗ theo layout này (thiết kế mục 2, 3). Khôn
 ```
 compose.yaml
 backend/
-  cmd/server/main.go      # nơi DUY NHẤT chọn bản cài đặt
-  migrations/             # goose
-  internal/
+  requirements.txt
+  migrations/             # yoyo, file SQL
+  tests/                  # pytest
+  ulex/
+    main.py               # nơi DUY NHẤT chọn bản cài đặt, tạo app FastAPI
     auth/                 # tài khoản, phiên          (users, sessions)
     notebook/             # sổ, tài liệu, điều luật   (notebooks, documents, articles, catalog_laws)
     ingest/               # đọc file, tách điều, tạo vector
@@ -32,4 +34,4 @@ qa ─> retrieval ─> notebook
 ingest ─> notebook
 ```
 
-Gói có bảng nào thì chỉ gói đó đọc ghi bảng ấy. Guard (`.claude/hooks/guards/go.mjs`) kiểm cả hai luật.
+Gói có bảng nào thì chỉ gói đó đọc ghi bảng ấy. Guard (`.claude/hooks/guards/py.mjs`) kiểm cả hai luật.

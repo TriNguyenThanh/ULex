@@ -8,13 +8,16 @@ Quy tắc nghiệp vụ bắt buộc ở `CLAUDE.md` gốc. Dưới đây là c�
 - Không code chết, không `console.log`, không TODO mồ côi.
 - Thư viện phải có trong `.claude/hooks/config/allowed-deps.json`; thêm mới phải hỏi.
 
-## Go (`backend/`)
+## Python (`backend/`)
 
-- `gofmt`, `go vet` sạch. `context.Context` là tham số đầu của hàm có I/O, dùng ctx của request.
-- Lỗi trả lên, không nuốt. Lỗi kỹ thuật khác với từ chối.
+- Python 3.12, FastAPI. `ruff format`, `ruff check` sạch. Có type hint cho hàm public.
+- Hàm có I/O là `async def`. Không gọi hàm chặn (`requests`, `time.sleep`, `psycopg` bản đồng bộ) trong code `async`.
+- Lỗi kỹ thuật là exception, đẩy lên, không nuốt. Từ chối là kết quả `refused`, không phải exception.
+- Không bắt `asyncio.CancelledError` rồi bỏ qua: huỷ request phải dừng được lời gọi mô hình.
 - Handler chỉ đọc request rồi gọi service. Kiểm chủ sổ ở cả handler lẫn service.
-- Interface khai ở gói sử dụng. Module không import `platform/gemini`, `platform/llamacpp`.
-- Truy vấn viết cho `sqlc`; không sửa tay file sinh ra.
+- Interface là `typing.Protocol`, khai ở gói sử dụng. Module không import `ulex.platform.gemini`, `ulex.platform.llamacpp`.
+- SQL viết tay trong `repo.py` của module, tham số `%(ten)s`, không ghép chuỗi. Không dùng ORM.
+- Dữ liệu vào ra của API là model Pydantic.
 
 ## Web (`web/`)
 
@@ -26,7 +29,7 @@ Quy tắc nghiệp vụ bắt buộc ở `CLAUDE.md` gốc. Dưới đây là c�
 
 ## Test
 
-- Go: test service và HTTP với bản giả của interface (`JUDGE=mock`).
-- Test cần database hay mô hình thì bỏ qua khi thiếu môi trường, nêu tên biến trên dòng `t.Skip`.
+- Python: `pytest`, test service và HTTP (`httpx.AsyncClient` gọi thẳng app) với bản giả của interface (`JUDGE=mock`).
+- Test cần database hay mô hình thì bỏ qua khi thiếu môi trường, nêu tên biến ngay trên dòng `pytest.skip(...)` hoặc `@pytest.mark.skipif(...)`.
 - Database thử đặt qua `TEST_DATABASE_URL`, tên chứa `test` hoặc `tmp`.
 - Sửa lỗi phải thêm test tái hiện lỗi. Đổi quyền phải có test bị từ chối.

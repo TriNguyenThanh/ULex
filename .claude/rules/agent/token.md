@@ -50,7 +50,7 @@ Activate: when the user wants Claude to work concisely, save context, and avoid 
 7. **No error handling for cases that cannot happen** (internal code, framework guarantees).
 8. **3 similar lines beat a premature abstraction** — don't over-DRY.
 9. **Read the file before editing** — never edit blind.
-10. **Test code before saying "done"** — don't declare complete without verifying. Here: backend Go -> from `backend/`: `go test ./...`; web -> from `web/`: `npm run build`.
+10. **Test code before saying "done"** — don't declare complete without verifying. Here: backend Python -> from `backend/`: `pytest`; web -> from `web/`: `npm run build`.
 
 ---
 
