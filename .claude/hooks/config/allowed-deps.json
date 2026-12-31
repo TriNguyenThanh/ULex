@@ -1,0 +1,31 @@
+{
+  "web": {
+    "dependencies": ["@react-router/node", "isbot", "react", "react-dom", "react-router"],
+    "devDependencies": [
+      "@react-router/dev",
+      "@types/node",
+      "@types/react",
+      "@types/react-dom",
+      "typescript",
+      "vite"
+    ]
+  },
+  "backend": [
+    "bcrypt",
+    "fastapi",
+    "google-genai",
+    "httpx",
+    "pgvector",
+    "psycopg",
+    "psycopg-pool",
+    "pydantic",
+    "pydantic-settings",
+    "pytest",
+    "pytest-asyncio",
+    "python-docx",
+    "python-multipart",
+    "ruff",
+    "uvicorn",
+    "yoyo-migrations"
+  ]
+}
