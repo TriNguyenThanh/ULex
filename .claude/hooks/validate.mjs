@@ -30,13 +30,20 @@ const steps = [
 if (changed('.claude/hooks'))
   steps.push(['Test của guard', ...node('--test', '.claude/hooks/guards/tests/guards.test.mjs')]);
 
-const hasGo = existsSync(join(backend, 'go.mod')) && walk(backend).some((f) => f.endsWith('.go'));
-if (!hasGo) console.log('• backend chưa có code Go: bỏ qua.');
+// Ưu tiên công cụ trong backend/.venv, không có thì lấy trên PATH.
+const win = process.platform === 'win32';
+const tool = (name) => {
+  const p = join(backend, '.venv', win ? 'Scripts' : 'bin', win ? `${name}.exe` : name);
+  return existsSync(p) ? p : name;
+};
+const hasPy =
+  existsSync(join(backend, 'requirements.txt')) && walk(backend).some((f) => f.endsWith('.py'));
+if (!hasPy) console.log('• backend chưa có code Python: bỏ qua.');
 else if (changed('backend'))
   steps.push(
-    ['Go: gofmt', 'gofmt', ['-l', '.'], backend, (out) => out.trim() === ''],
-    ['Go: vet', 'go', ['vet', './...'], backend],
-    ['Go: test', 'go', ['test', './...'], backend],
+    ['Python: ruff format', tool('ruff'), ['format', '--check', '.'], backend],
+    ['Python: ruff check', tool('ruff'), ['check', '.'], backend],
+    ['Python: pytest', tool('pytest'), ['-q'], backend],
   );
 
 if (!existsSync(join(web, 'package.json'))) console.log('• web chưa có package.json: bỏ qua.');

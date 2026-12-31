@@ -22,9 +22,11 @@ jobs:
       - if: hashFiles('web/package-lock.json') != ''
         working-directory: web
         run: npm ci
-      - if: hashFiles('backend/go.mod') != ''
-        uses: actions/setup-go@v5
-        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - if: hashFiles('backend/requirements.txt') != ''
+        uses: astral-sh/setup-uv@v6
+      - if: hashFiles('backend/requirements.txt') != ''
+        working-directory: backend
+        run: uv venv --python 3.12 && uv pip install -r requirements.txt
       - name: So với nhánh gốc (pull request) hoặc commit trước (push)
         run: |
           git rev-parse --verify -q "$BASE^{commit}" || { echo "Nhánh mới, không có mốc so sánh"; exit 0; }

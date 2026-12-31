@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 const BYPASS =
-  /@ts-(?:ignore|nocheck|expect-error)|eslint-disable|prettier-ignore|\b(?:it|test|describe)\.(?:only|skip)\(|\/\/\s*nolint|\bt\.Skip(?:Now|f)?\(/;
-// Test Go được tự bỏ qua khi thiếu môi trường, nhưng phải nêu rõ thiếu gì ngay trên dòng đó.
+  /@ts-(?:ignore|nocheck|expect-error)|eslint-disable|prettier-ignore|\b(?:it|test|describe)\.(?:only|skip)\(|#\s*(?:noqa|type:\s*ignore|pragma:\s*no\s*cover|fmt:\s*off)\b|\bruff:\s*noqa|\bpytest\.(?:skip|xfail|mark\.(?:skip|skipif|xfail))\b|\bunittest\.skip/;
+// Test Python được tự bỏ qua khi thiếu môi trường, nhưng phải nêu rõ thiếu gì ngay trên dòng đó.
 const ENV_SKIP =
-  /\bt\.Skipf?\(\s*"[^"]*(?:\b(?:TEST_DATABASE_URL|GEMINI_API_KEY|JUDGE_URL|EMBED_URL)\b|pdftotext)/;
+  /\bpytest\.(?:skip|mark\.skipif)\(.*["'][^"']*(?:\b(?:TEST_DATABASE_URL|GEMINI_API_KEY|JUDGE_URL|EMBED_URL)\b|pdftotext)/;
 const SECRET =
   /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\bAIza[0-9A-Za-z_-]{35}|\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_\w{30,}|\bhf_[A-Za-z0-9]{30,}|\bsk-(?:ant-)?[A-Za-z0-9_-]{24,}|postgres(?:ql)?:\/\/[^:\s/]+:[^@\s<>$*{}]{6,}@(?!127\.|localhost|db[:/]|postgres[:/])/;
 
@@ -32,8 +32,8 @@ export function inspect({ changes, added, config, allowGovernance }) {
       add(path, 1, 'LOCKED', 'Guard bị khoá: cần con người duyệt (ALLOW_GOVERNANCE_CHANGE=1)');
     if (under(path, config.appendOnly) && path.endsWith('.sql')) {
       if (status !== 'A') add(path, 1, 'MIGRATION', 'Không sửa/xoá migration đã có; tạo file mới');
-      else if (!/\/\d+_[a-z0-9_]+\.sql$/.test(path))
-        add(path, 1, 'MIGRATION', 'Tên migration phải là <số>_<ten>.sql');
+      else if (!/\/\d+_[a-z0-9_]+(?:\.rollback)?\.sql$/.test(path))
+        add(path, 1, 'MIGRATION', 'Tên migration phải là <số>_<ten>.sql (rollback: <số>_<ten>.rollback.sql)');
     }
     if (under(path, config.forbidden) && status !== 'D')
       add(path, 1, 'DATA', 'Dữ liệu hoặc trọng số mô hình: không commit');
@@ -42,8 +42,8 @@ export function inspect({ changes, added, config, allowGovernance }) {
   }
   for (const { path, line, text } of added) {
     if (SECRET.test(text)) add(path, line, 'SECRET', 'Nghi ngờ lộ khoá bí mật');
-    if (!/^(?:web|backend)\/.*\.(?:tsx?|jsx?|mjs|go)$/.test(path) || !BYPASS.test(text)) continue;
-    if (path.endsWith('.go') && ENV_SKIP.test(text)) continue;
+    if (!/^(?:web|backend)\/.*\.(?:tsx?|jsx?|mjs|py)$/.test(path) || !BYPASS.test(text)) continue;
+    if (path.endsWith('.py') && ENV_SKIP.test(text)) continue;
     add(path, line, 'BYPASS', `Không được lách kiểm tra: ${text.trim().slice(0, 80)}`);
   }
   return problems;

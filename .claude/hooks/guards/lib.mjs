@@ -1,10 +1,20 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { checkGo, checkTables } from './go.mjs';
+import { checkPython, checkTables } from './py.mjs';
 import { checkJs } from './js.mjs';
 import { ROOT, collect } from './git-diff.mjs';
 
-const SKIP = new Set(['node_modules', 'build', '.react-router', '.git', 'data']);
+const SKIP = new Set([
+  'node_modules',
+  'build',
+  '.react-router',
+  '.git',
+  'data',
+  '.venv',
+  '__pycache__',
+  '.pytest_cache',
+  '.ruff_cache',
+]);
 const WEB = join(ROOT, 'web');
 const BACKEND = join(ROOT, 'backend');
 
@@ -38,11 +48,13 @@ export function checkDeps() {
       for (const name of Object.keys(pkg[kind] ?? {}))
         if (!(allowed.web[kind] ?? []).includes(name)) add('web/package.json', name);
   }
-  if (existsSync(join(BACKEND, 'go.mod')))
-    for (const line of read(join(BACKEND, 'go.mod')).split('\n')) {
-      const m = line.match(/^(?:require\s+|\s+)([\w.-]+\.[\w./-]+)\s+v/);
-      if (m && !line.includes('// indirect') && !allowed.backend.includes(m[1]))
-        add('backend/go.mod', m[1]);
+  // Tên gói chuẩn hoá theo PEP 503: chữ thường, "_" và "." thành "-".
+  if (existsSync(join(BACKEND, 'requirements.txt')))
+    for (const line of read(join(BACKEND, 'requirements.txt')).split('\n')) {
+      const name = line.replace(/#.*/, '').trim().match(/^[A-Za-z0-9][\w.-]*/)?.[0];
+      if (!name) continue;
+      const norm = name.toLowerCase().replace(/[-_.]+/g, '-');
+      if (!allowed.backend.includes(norm)) add('backend/requirements.txt', norm);
     }
   return problems;
 }
@@ -50,8 +62,8 @@ export function checkDeps() {
 // Luật cấu trúc: quét cả file.
 export function checkStructure(full) {
   const rel = relOf(full);
-  if (rel.startsWith('backend/') && rel.endsWith('.go')) return checkGo(read(full), rel);
-  const own = rel.match(/^backend\/internal\/([^/]+)\/.*\.sql$/)?.[1];
+  if (rel.startsWith('backend/') && rel.endsWith('.py')) return checkPython(read(full), rel);
+  const own = rel.match(/^backend\/ulex\/([^/]+)\/.*\.sql$/)?.[1];
   if (!own) return [];
   const problems = [];
   checkTables(read(full), own, (rule, message) =>
@@ -60,7 +72,7 @@ export function checkStructure(full) {
   return problems;
 }
 
-// Số migration phải duy nhất, không index HNSW.
+// Số migration phải duy nhất, không index HNSW. File <số>_<ten>.rollback.sql (yoyo) dùng chung số.
 export function checkMigrations() {
   const dir = join(BACKEND, 'migrations');
   const seen = new Map();
@@ -69,9 +81,12 @@ export function checkMigrations() {
     const name = relative(dir, full).replaceAll('\\', '/');
     const add = (message) =>
       problems.push({ file: relOf(full), line: 1, rule: 'MIGRATION', message });
-    const version = name.match(/^(\d+)_[a-z0-9_]+\.sql$/)?.[1];
+    const [, version, rollback] = name.match(/^(\d+)_[a-z0-9_]+(\.rollback)?\.sql$/) ?? [];
     if (!version) add('Tên phải là <số>_<ten>.sql, nằm thẳng trong backend/migrations/');
-    else if (seen.has(Number(version))) add(`Trùng số với ${seen.get(Number(version))}`);
+    else if (rollback) {
+      if (!existsSync(join(dir, name.replace('.rollback', ''))))
+        add('File rollback không có migration cùng tên');
+    } else if (seen.has(Number(version))) add(`Trùng số với ${seen.get(Number(version))}`);
     else seen.set(Number(version), name);
     if (/\busing\s+hnsw\b/i.test(read(full)))
       add('Không dùng index HNSW: mỗi sổ chỉ vài nghìn điều');

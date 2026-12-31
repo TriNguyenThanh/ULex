@@ -11,10 +11,21 @@
     ]
   },
   "backend": [
-    "github.com/jackc/pgx/v5",
-    "github.com/pgvector/pgvector-go",
-    "github.com/pressly/goose/v3",
-    "golang.org/x/crypto",
-    "google.golang.org/genai"
+    "bcrypt",
+    "fastapi",
+    "google-genai",
+    "httpx",
+    "pgvector",
+    "psycopg",
+    "psycopg-pool",
+    "pydantic",
+    "pydantic-settings",
+    "pytest",
+    "pytest-asyncio",
+    "python-docx",
+    "python-multipart",
+    "ruff",
+    "uvicorn",
+    "yoyo-migrations"
   ]
 }
