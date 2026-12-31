@@ -25,7 +25,7 @@ Tính năng:
 - Trả lời kèm nguyên văn điều luật, lấy từ database theo ID.
 - Ba trạng thái trả lời: đủ, một phần, từ chối.
 - Hiện tiến trình từng bước khi hỏi đáp.
-- Nhận PDF có chữ và DOCX, tối đa 5 file mỗi sổ.
+- Nhận PDF có chữ và DOCX, tối đa 20 file mỗi sổ.
 
 Đây là bài tập lớn cuối kỳ. Hệ thống không hỗ trợ OCR, chia sẻ sổ, và không nhận hợp đồng hay hồ sơ cá nhân.
 
@@ -39,7 +39,7 @@ Thiết kế là Self-RAG rút gọn, thêm một vòng tìm lại. Mô hình vi
 4. Gemini viết câu trả lời, mỗi câu gắn ID điều luật.
 5. Qwen chấm căn cứ (`ISSUP`) từng câu, bỏ câu không đạt.
 6. Nếu thiếu, viết lại câu tìm kiếm và chạy lại đúng một lần.
-7. Code Go quyết định `answered`, `partial` hoặc `refused`.
+7. Code backend quyết định `answered`, `partial` hoặc `refused`.
 
 Khi Qwen hoặc Gemini gặp lỗi kỹ thuật, hệ thống báo lỗi chứ không trả `refused`.
 
@@ -47,7 +47,7 @@ Khi Qwen hoặc Gemini gặp lỗi kỹ thuật, hệ thống báo lỗi chứ k
 
 | Thành phần | Công nghệ |
 | --- | --- |
-| Backend | Go (modular monolith), `pgx/v5`, `sqlc`, `goose` |
+| Backend | Python, FastAPI (modular monolith), `psycopg` 3, `yoyo-migrations` |
 | Web | React Router, TypeScript, Vite |
 | Database | PostgreSQL 18, pgvector |
 | Mô hình chấm | Qwen3-1.7B (QLoRA), GGUF qua `llama-server` |
@@ -58,13 +58,14 @@ Khi Qwen hoặc Gemini gặp lỗi kỹ thuật, hệ thống báo lỗi chứ k
 
 Các lệnh dưới đây là quy trình dự kiến. Chúng **chưa chạy được** cho đến khi có `compose.yaml`, `backend/` và `web/`.
 
-Yêu cầu: Docker, Go, Node.js, `llama-server` (llama.cpp), `pdftotext`, khoá Gemini API. Cấu hình phát triển đang nhắm tới là GTX 1650 4GB: Qwen chạy trên GPU, bge-m3 chạy trên CPU.
+Yêu cầu: Docker, Python 3.12, `uv`, Node.js, `llama-server` (llama.cpp), `pdftotext`, khoá Gemini API. Cấu hình phát triển đang nhắm tới là GTX 1650 4GB: Qwen chạy trên GPU, bge-m3 chạy trên CPU.
 
 ```bash
 docker compose up -d
 llama-server -hf Qwen/Qwen3-1.7B-GGUF:Q8_0 --port 8080 -ngl 99 -c 4096 -np 1
 llama-server -hf gpustack/bge-m3-GGUF:Q8_0 --port 8081 --embeddings --pooling cls -ngl 0 -c 8192 -b 8192 -ub 8192
-cd backend && go run ./cmd/server     # cổng 3000
+cd backend && uv venv && uv pip install -r requirements.txt   # lần đầu
+cd backend && uv run uvicorn ulex.main:app --reload --port 3000
 cd web && npm run dev                 # cổng 5173, proxy /api sang 3000
 ```
 
@@ -105,7 +106,7 @@ Route chính là `POST /api/notebooks/{id}/ask`, trả `application/x-ndjson`, m
 {"type":"result","answer":{"status":"answered","claims":[{"text":"...","article_ids":[12]}],"missing":[]}}
 ```
 
-Danh sách đầy đủ các route ở [mục 10 của tài liệu thiết kế](docs/system/thiet-ke.md#10-api).
+Danh sách đầy đủ các route ở [phần httpapi của tài liệu module](docs/system/module.md#httpapi).
 
 ## Đánh giá
 
@@ -123,7 +124,7 @@ Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ 
 ## Cấu trúc thư mục dự kiến
 
 ```
-backend/     Go: auth, notebook, ingest, retrieval, qa, httpapi, platform
+backend/     FastAPI: auth, notebook, ingest, retrieval, qa, httpapi, platform
 web/         React Router + TypeScript
 training/    Notebook QLoRA, chạy trên Kaggle
 eval/        Script Python đánh giá
@@ -134,6 +135,7 @@ docs/        Tài liệu thiết kế và bài báo tham khảo
 
 - [Tổng quan đề tài](docs/ULex.md)
 - [Thiết kế hệ thống](docs/system/thiet-ke.md)
+- [Chi tiết từng module](docs/system/module.md)
 - [Tìm kiếm: bge-m3 và BM25](docs/system/tim-kiem-bge-m3-va-bm25.md)
 - [Quy tắc dự án](CLAUDE.md)
 - [Bài báo tham khảo](docs/paper/)

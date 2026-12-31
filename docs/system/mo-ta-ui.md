@@ -46,7 +46,7 @@ Một thẻ nằm giữa màn hình.
 +------------------------------------------------------------+
 | ULex    Tên sổ                        Cài đặt   Đăng xuất  |
 +----------------+-------------------------------------------+
-| Tài liệu (2/5) |  Câu hỏi của người dùng                   |
+| Tài liệu (2/20)|  Câu hỏi của người dùng                   |
 | [Tải tệp lên]  |                                           |
 |                |  [Có căn cứ]                              |
 | luat-a.pdf     |  Câu trả lời ...  [Điều 5] [Điều 12]      |
@@ -60,7 +60,7 @@ Một thẻ nằm giữa màn hình.
 
 ### Cột trái: tài liệu
 
-- Nút "Tải tệp lên" nhận PDF có chữ và DOCX, tối đa 5 tệp mỗi sổ. Đủ 5 thì khoá nút.
+- Nút "Tải tệp lên" nhận PDF có chữ và DOCX, tối đa 20 tệp mỗi sổ. Đủ 20 thì khoá nút.
 - Ghi chú dưới nút: "Chỉ tải văn bản luật công khai".
 - Mỗi tệp: tên, trạng thái (Chờ xử lý, Đang xử lý, Sẵn sàng, Lỗi), nút xoá.
 - Đang xử lý: hiện tiến độ, hỏi lại mỗi 2 giây. Lỗi: hiện lý do (ví dụ tệp là bản scan).

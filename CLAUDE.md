@@ -4,7 +4,7 @@ Hệ thống hỏi đáp trên văn bản luật Việt Nam do người dùng t�
 
 Đây là bài tập lớn cuối kỳ của nhóm 5 người, hạn nộp 15/01/2027. Ưu tiên đơn giản, chạy được, đo được. Không thêm tính năng vận hành thực tế.
 
-Thiết kế chi tiết nằm ở `docs/system/thiet-ke.md` (interface, pipeline, schema, API, đánh giá). Đọc tệp này trước khi viết hoặc sửa code.
+Định hướng, mục tiêu chung nằm ở `docs/system/thiet-ke.md`; chi tiết từng module (interface, pipeline, schema, API, đánh giá) ở `docs/system/module.md`. Đọc cả hai trước khi viết hoặc sửa code.
 
 ## Cách làm việc
 
@@ -14,18 +14,18 @@ Thiết kế chi tiết nằm ở `docs/system/thiet-ke.md` (interface, pipeline
 
 ## Công nghệ
 
-- `backend/`: Go, modular monolith. `pgx/v5`, `pgvector-go`, `sqlc`, `goose`, `google.golang.org/genai`.
+- `backend/`: Python 3.12, FastAPI, modular monolith. `psycopg` 3, `pgvector`, `yoyo-migrations`, `httpx`, `google-genai`. SQL viết tay, không ORM.
 - `web/`: React Router + TypeScript + Vite, `ssr: false`, dùng `clientLoader` / `clientAction`.
 - Database: PostgreSQL 18 + pgvector, image `pgvector/pgvector:1.0.0-pg18`.
-- Qwen3-1.7B (GGUF) và bge-m3 (GGUF) chạy bằng `llama-server`, Go gọi qua HTTP.
+- Qwen3-1.7B (GGUF) và bge-m3 (GGUF) chạy bằng `llama-server`, backend gọi qua HTTP.
 - Gemini API: tách câu hỏi, viết câu trả lời, viết lại câu tìm kiếm.
 - `training/`: notebook QLoRA, chạy trên Kaggle. `eval/`: script Python đánh giá.
-- Không có service Python khi chạy hệ thống.
+- Khi chạy, backend là một tiến trình FastAPI duy nhất.
 
 ## Vai trò của AI
 
 - Gemini lo ngôn ngữ: tách, viết. Qwen lo kiểm chứng: chấm `ISREL` và `ISSUP`.
-- Code Go quyết định trả lời hay từ chối. Không để mô hình tự quyết.
+- Code backend quyết định trả lời hay từ chối. Không để mô hình tự quyết.
 
 ## Quy tắc bắt buộc
 
@@ -36,9 +36,9 @@ Thiết kế chi tiết nằm ở `docs/system/thiet-ke.md` (interface, pipeline
 5. Luôn tìm kiếm bằng cả câu hỏi gốc, kể cả khi đã tách ý.
 6. Tối đa hai lượt tìm cho mỗi câu hỏi.
 7. API key chỉ nằm ở backend, trong `.env`. Không commit `.env`, `data/`, dữ liệu huấn luyện hay trọng số mô hình.
-8. Prompt chấm trong Go phải giống hệt lúc train, và tắt chế độ suy nghĩ của Qwen3.
+8. Prompt chấm trong backend phải giống hệt lúc train, và tắt chế độ suy nghĩ của Qwen3.
 9. Module chỉ gọi service public của module khác, không đọc thẳng bảng của nhau.
-10. Interface khai báo ở module sử dụng. Chỉ `cmd/server/main.go` chọn bản cài đặt.
+10. Interface (`typing.Protocol`) khai báo ở module sử dụng. Chỉ `backend/ulex/main.py` chọn bản cài đặt.
 
 ## Không làm
 
@@ -58,7 +58,7 @@ Máy dev: GTX 1650 4GB. Qwen chạy GPU, bge-m3 chạy CPU.
 docker compose up -d
 llama-server -hf Qwen/Qwen3-1.7B-GGUF:Q8_0 --port 8080 -ngl 99 -c 4096 -np 1
 llama-server -hf gpustack/bge-m3-GGUF:Q8_0 --port 8081 --embeddings --pooling cls -ngl 0 -c 8192 -b 8192 -ub 8192
-cd backend && go run ./cmd/server     # cổng 3000
+cd backend && uv run uvicorn ulex.main:app --reload --port 3000
 cd web && npm run dev                 # cổng 5173, proxy /api sang 3000
 ```
 
@@ -66,7 +66,7 @@ Hằng ngày có thể đặt `JUDGE=gemini` hoặc `JUDGE=mock` để không ph
 
 ## Thứ tự làm
 
-1. `compose.yaml`, migration, khung `cmd/server`, `httpapi`.
+1. `compose.yaml`, migration, khung `ulex/main.py`, `httpapi`.
 2. `auth`, `notebook`.
 3. `ingest`: đọc PDF có chữ (`pdftotext`) và DOCX, tách điều, tạo vector.
 4. `retrieval`: tìm theo vector trong một sổ.

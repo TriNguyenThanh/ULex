@@ -15,7 +15,7 @@ Dựa trên **Self-RAG (ICLR 2024)**, ở dạng rút gọn và có thêm một 
 | Gemini API | Tách câu hỏi, viết câu trả lời, viết lại câu tìm kiếm |
 | Qwen3-1.7B (QLoRA) | Chấm `ISREL` và `ISSUP` |
 | bge-m3 | Tạo vector để tìm điều luật |
-| Code Go | Quyết định trả lời hay từ chối |
+| Code backend | Quyết định trả lời hay từ chối |
 
 Hai tiêu chí chấm, mỗi tiêu chí trả về Có hoặc Không:
 
@@ -45,4 +45,4 @@ So sánh bốn bản:
 
 Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm.
 
-Chi tiết thiết kế: [system/thiet-ke.md](system/thiet-ke.md).
+Thiết kế chung: [system/thiet-ke.md](system/thiet-ke.md). Chi tiết module: [system/module.md](system/module.md).
