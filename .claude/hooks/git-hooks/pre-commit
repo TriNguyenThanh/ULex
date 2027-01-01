@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+node .claude/hooks/guards/run.mjs --staged
+node .claude/hooks/guards/git-diff.mjs --staged
+if [ -f backend/requirements.txt ]; then
+  ruff=ruff
+  [ -x backend/.venv/bin/ruff ] && ruff=.venv/bin/ruff
+  if ! (cd backend && $ruff format --check . >/dev/null); then
+    echo "backend chưa định dạng: chạy cd backend && ruff format ." >&2
+    exit 1
+  fi
+fi

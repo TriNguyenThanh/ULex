@@ -1,0 +1,11 @@
+{
+  "name": "ulex-hooks",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .claude/hooks/git-hooks || exit 0"
+  }
+}

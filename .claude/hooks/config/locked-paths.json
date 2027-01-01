@@ -1,0 +1,5 @@
+{
+  "locked": [".claude/hooks/", ".claude/settings.json"],
+  "appendOnly": ["backend/migrations/"],
+  "forbidden": ["**/data/", "**/datasets/", "*.gguf", "*.safetensors"]
+}

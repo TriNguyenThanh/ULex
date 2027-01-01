@@ -2,9 +2,47 @@
 
 ## Mục tiêu nghiên cứu
 
-Cải tiến phương pháp **Self-RAG (ICLR 2024)** cho đặc thù ngữ liệu pháp luật Việt Nam trên nền tảng GPU tiêu chuẩn (16GB–24GB+ VRAM, bỏ qua giới hạn nén 4GB VRAM). Hệ thống sử dụng **mô hình tạo sinh (Generative)** cỡ vừa (`7B–14B`) để tổng hợp câu trả lời đa điều luật kèm **trích dẫn nguyên văn điều luật gốc**, đồng thời dùng xác suất (`logprobs`) của bộ ký hiệu đánh giá chuẩn hóa để kiểm soát chất lượng:
+Đóng góp chính: huấn luyện một mô hình nhỏ biết kiểm tra căn cứ pháp lý tiếng Việt, để hệ thống từ chối thay vì trả lời bừa.
 
-- **Quyết định tìm kiếm (`Retrieve`):** `[Retrieval]`, `[No Retrieval]`, `[Retrieve_More]`. Tự xác định có cần tra cứu hay không, hoặc có cần tra cứu bổ sung thêm vòng lặp khi phát hiện điều luật dẫn chiếu còn thiếu.
-- **Đánh giá độ liên quan (`ISREL`):** `[Relevant]`, `[Irrelevant]`. Tự chấm điểm từng điều luật tìm được xem có thực sự liên quan đến câu hỏi hay là thông tin nhiễu.
-- **Kiểm tra tính xác thực (`ISSUP`):** `[Fully supported]`, `[Partially supported]`, `[No support]`. Đối chiếu ngược câu trả lời nháp với toàn bộ các điều luật gốc để đánh giá mức độ chứng minh đầy đủ.
-- **Đánh giá độ hữu ích (`ISUSE`):** `[Utility:1]` đến `[Utility:5]`. Chấm điểm mức độ rõ ràng, đầy đủ và bám sát trọng tâm câu hỏi.
+Người dùng tự thêm văn bản luật công khai vào sổ (tương tự NotebookLM). Hệ thống trả lời theo các văn bản đó, kèm **trích dẫn nguyên văn điều luật gốc**, và từ chối khi thiếu căn cứ.
+
+## Phương pháp
+
+Dựa trên **Self-RAG (ICLR 2024)**, ở dạng rút gọn và có thêm một vòng tìm lại. Mô hình viết và mô hình chấm là hai mô hình riêng:
+
+| Thành phần | Vai trò |
+| --- | --- |
+| Gemini API | Tách câu hỏi, viết câu trả lời, viết lại câu tìm kiếm |
+| Qwen3-1.7B (QLoRA) | Chấm `ISREL` và `ISSUP` |
+| bge-m3 | Tạo vector để tìm điều luật |
+| Code backend | Quyết định trả lời hay từ chối |
+
+Hai tiêu chí chấm, mỗi tiêu chí trả về Có hoặc Không:
+
+- **Độ liên quan (`ISREL`):** điều luật tìm được có liên quan đến câu hỏi không.
+- **Căn cứ (`ISSUP`):** từng câu trong câu trả lời có được điều luật trích dẫn chứng minh không. Câu không đạt bị bỏ.
+
+Khác với Self-RAG gốc: luôn tìm kiếm (không có `Retrieve`), không chấm độ hữu ích (`ISUSE`), mỗi câu hỏi tìm tối đa hai lượt.
+
+Kết quả trả về là một trong ba trạng thái: trả lời đủ, trả lời một phần, hoặc từ chối.
+
+## Môi trường
+
+Máy phát triển dùng GTX 1650 4GB: Qwen chạy trên GPU, bge-m3 chạy trên CPU. Huấn luyện trên Kaggle với khoảng 2.000 mẫu.
+
+## Đánh giá
+
+200 câu trên ALQAC 2025: 120 câu một điều, 30 câu nhiều điều, 50 câu bẫy (ẩn điều luật đúng).
+
+So sánh bốn bản:
+
+| Bản | Mô hình chấm |
+| --- | --- |
+| A | Không chấm |
+| B | Qwen gốc |
+| C | Qwen đã huấn luyện (sản phẩm chính) |
+| D | Gemini |
+
+Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm.
+
+Thiết kế chung: [system/thiet-ke.md](system/thiet-ke.md). Chi tiết module: [system/module.md](system/module.md).

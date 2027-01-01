@@ -226,4 +226,14 @@ __marimo__/
 
 
 /tmp
+# ULex
+# Mẫu Python bỏ qua lib/, nhưng web/app/lib/ là code
+!web/app/lib/
+node_modules/
+.react-router/
+# Dữ liệu và trọng số mô hình
+data/
+datasets/
+*.gguf
+*.safetensors
 *.parquet
