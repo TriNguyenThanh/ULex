@@ -79,7 +79,7 @@ So sánh cách tìm kiếm: [tim-kiem-bge-m3-va-bm25.md](tim-kiem-bge-m3-va-bm25
 | Phần | Công nghệ | Ghi chú |
 | --- | --- | --- |
 | `training/` | Notebook QLoRA trên Kaggle | Khoảng 2.000 mẫu Có/Không, gộp LoRA rồi xuất GGUF |
-| `eval/` | Script Python | 200 câu trên ALQAC 2025, so sánh bốn bản |
+| `eval/` | Script Python | 200 câu trên ALQAC 2025, 7 cấu hình ablation ([thiet-ke.md](thiet-ke.md#63-ablation) mục 6.3) |
 
 Môi trường Python quản lý bằng `uv` và `requirements.txt`. File ở gốc hiện có `pandas`, `seaborn`, `matplotlib`.
 

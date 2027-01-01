@@ -1,4 +1,4 @@
-# ULex: Xây dựng hệ thống hỏi đáp pháp luật Việt Nam có khả năng tự kiểm chứng thông tin dựa trên kiến trúc Self-RAG cải tiến
+# ULex: Xây dựng hệ thống hỏi đáp pháp luật Việt Nam có khả năng tự kiểm chứng thông tin dựa trên InstructRAG cải tiến
 
 ## Mục tiêu nghiên cứu
 
@@ -8,7 +8,7 @@ Người dùng tự thêm văn bản luật công khai vào sổ (tương tự N
 
 ## Phương pháp
 
-Dựa trên **Self-RAG (ICLR 2024)**, ở dạng rút gọn và có thêm một vòng tìm lại. Mô hình viết và mô hình chấm là hai mô hình riêng:
+Dựa trên **InstructRAG (ICLR 2025)**: thay lý do tự do bằng mô hình chấm riêng, thêm từ chối và một vòng tìm lại. Nhãn chấm mượn từ Self-RAG (ICLR 2024). Mô hình viết và mô hình chấm là hai mô hình riêng:
 
 | Thành phần | Vai trò |
 | --- | --- |
@@ -22,7 +22,7 @@ Hai tiêu chí chấm, mỗi tiêu chí trả về Có hoặc Không:
 - **Độ liên quan (`ISREL`):** điều luật tìm được có liên quan đến câu hỏi không.
 - **Căn cứ (`ISSUP`):** từng câu trong câu trả lời có được điều luật trích dẫn chứng minh không. Câu không đạt bị bỏ.
 
-Khác với Self-RAG gốc: luôn tìm kiếm (không có `Retrieve`), không chấm độ hữu ích (`ISUSE`), mỗi câu hỏi tìm tối đa hai lượt.
+Khác với InstructRAG gốc: đánh giá tài liệu bằng nhãn Có/Không thay cho lý do tự do, kiểm từng câu trả lời, từ chối khi thiếu căn cứ, mỗi câu hỏi tìm tối đa hai lượt. So với nhãn của Self-RAG: không có `Retrieve` (luôn tìm), không chấm `ISUSE`.
 
 Kết quả trả về là một trong ba trạng thái: trả lời đủ, trả lời một phần, hoặc từ chối.
 
@@ -34,15 +34,18 @@ Máy phát triển dùng GTX 1650 4GB: Qwen chạy trên GPU, bge-m3 chạy trê
 
 200 câu trên ALQAC 2025: 120 câu một điều, 30 câu nhiều điều, 50 câu bẫy (ẩn điều luật đúng).
 
-So sánh bốn bản:
+Các cấu hình ablation:
 
-| Bản | Mô hình chấm |
-| --- | --- |
-| A | Không chấm |
-| B | Qwen gốc |
-| C | Qwen đã huấn luyện (sản phẩm chính) |
-| D | Gemini |
+| Cấu hình | Mô hình chấm | Tìm lại |
+| --- | --- | --- |
+| Baseline | InstructRAG-ICL (Llama-3-8B) gốc, không chấm riêng | Không |
+| A | Không chấm | Không |
+| B | Qwen gốc | Không |
+| B2 | Qwen gốc | Có |
+| C | Qwen đã huấn luyện | Không |
+| Full | Qwen đã huấn luyện (sản phẩm chính) | Có |
+| D | Gemini, để tham khảo | Có |
 
-Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm.
+Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Ngoài ra so Full với InstructRAG trên tập con PopQA.
 
-Thiết kế chung: [system/thiet-ke.md](system/thiet-ke.md). Chi tiết module: [system/module.md](system/module.md).
+Thiết kế chung: [thiet-ke.md](thiet-ke.md). Chi tiết module: [module.md](module.md).

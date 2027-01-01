@@ -2,7 +2,7 @@
 
 Hệ thống hỏi đáp trên văn bản luật Việt Nam do người dùng tự thêm vào sổ (giống NotebookLM). Trả lời kèm trích dẫn điều luật gốc và từ chối khi thiếu căn cứ.
 
-Đây là bài tập lớn cuối kỳ của nhóm 5 người, hạn nộp 15/01/2027. Ưu tiên đơn giản, chạy được, đo được. Không thêm tính năng vận hành thực tế.
+Đây là đồ án cuối kỳ môn Học máy cơ bản của nhóm 5 người, hạn nộp 15/01/2027. Làm theo `docs/topic/HD_DoAnCuoiKy_HocMayCoBan_HK1_2026-2027.pdf`, giữ mọi yêu cầu trừ số người và hạn nộp. Ưu tiên đơn giản, chạy được, đo được. Đo đủ chỉ số vận hành nhưng không xây thêm hạ tầng vận hành.
 
 Định hướng, mục tiêu chung nằm ở `docs/system/thiet-ke.md`; chi tiết từng module (interface, pipeline, schema, API, đánh giá) ở `docs/system/module.md`. Đọc cả hai trước khi viết hoặc sửa code.
 
@@ -73,8 +73,10 @@ Hằng ngày có thể đặt `JUDGE=gemini` hoặc `JUDGE=mock` để không ph
 5. `qa` với `JUDGE=mock`, có báo tiến trình.
 6. Gắn Gemini, rồi `JUDGE=gemini`, `none`, `qwen-base`.
 7. `web`: đăng nhập, sổ, tải file, chat, tiến trình, xem điều luật.
-8. Thay GGUF đã train cho `JUDGE=qwen`, chạy đánh giá.
+8. Thay GGUF đã train cho `JUDGE=qwen`, chạy ablation, đo vận hành; `docker compose up` chạy được cả hệ thống.
 9. Nếu còn thời gian: điều dẫn chiếu, tách câu hỏi, kho luật có sẵn, nhãn hiệu lực, BM25 (`pg_textsearch`).
+
+Song song với 1-8: tái lập InstructRAG trên Kaggle, làm dữ liệu đánh giá (thiết kế mục 6).
 
 ## Còn phải xác nhận
 

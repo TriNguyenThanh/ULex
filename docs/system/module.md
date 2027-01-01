@@ -129,13 +129,15 @@ Emit = Callable[[Event], None]
 
 Lỗi kỹ thuật là exception (ví dụ `ModelError`), từ chối là `Answer` có `status = "refused"`. Không bắt exception rồi đổi thành `refused`.
 
-| `JUDGE`     | Ý nghĩa                                         |
-| ----------- | ----------------------------------------------- |
-| `none`      | Bản A: luôn cho qua                             |
-| `qwen-base` | Bản B: Qwen gốc chấm                            |
-| `qwen`      | Bản C: Qwen đã train chấm, sản phẩm chính       |
-| `gemini`    | Bản D: Gemini tự chấm, dùng khi dev và dự phòng |
-| `mock`      | Làm giao diện                                   |
+| `JUDGE`     | Ý nghĩa                                  | Cấu hình ablation |
+| ----------- | ---------------------------------------- | ----------------- |
+| `none`      | Không chấm, luôn cho qua                 | A                 |
+| `qwen-base` | Qwen gốc chấm                            | B, B2             |
+| `qwen`      | Qwen đã train chấm                       | C, Full           |
+| `gemini`    | Gemini chấm; dùng khi dev và dự phòng    | D                 |
+| `mock`      | Bản giả, dùng làm giao diện và test      | -                 |
+
+`RETRY=1` (mặc định) bật bước 6 bên dưới; `RETRY=0` tắt, chỉ dùng khi chạy ablation. Sản phẩm chính là cấu hình Full: `JUDGE=qwen RETRY=1`. Bảng ablation đầy đủ ở [thiet-ke.md](thiet-ke.md#63-ablation).
 
 ### Pipeline
 
@@ -266,6 +268,7 @@ DB_PASSWORD=
 DATABASE_URL=postgres://ulex:<mật khẩu>@localhost:5432/ulex
 JUDGE=mock
 JUDGE_URL=http://localhost:8080
+RETRY=1
 EMBED_URL=http://localhost:8081
 GEMINI_API_KEY=
 GEMINI_MODEL=
@@ -303,8 +306,10 @@ Nội dung và bố cục từng màn: [mo-ta-ui.md](mo-ta-ui.md).
 
 200 câu trên ALQAC 2025: 120 câu một điều, 30 câu nhiều điều, 50 câu bẫy (ẩn điều luật đúng). Dùng riêng 20 câu để chỉnh prompt.
 
-So sánh bốn bản A, B, C, D ở mục [qa](#qa). Các bản dùng chung kho luật, bộ tìm kiếm và kết quả tách câu hỏi (tách một lần, lưu lại).
+Các cấu hình ablation, giao thức, tái lập InstructRAG và đo vận hành: [thiet-ke.md](thiet-ke.md#6-tái-lập-nâng-cấp-và-đánh-giá) mục 6-7. Các bản dùng chung kho luật, bộ tìm kiếm và kết quả tách câu hỏi (tách một lần, lưu lại).
 
-Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm (báo riêng cho câu nhiều điều). Phân tích 10-15 câu sai.
+Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm (báo riêng cho câu nhiều điều). Phân tích 10-20 câu sai.
+
+Kết quả mỗi cấu hình ghi vào `eval/results/<cấu hình>/`: config, log, kết quả từng câu.
 
 Nếu máy không chạy nổi Qwen: backend xuất các cặp cần chấm ra JSONL, Kaggle chấm theo lô, backend đọc lại.
