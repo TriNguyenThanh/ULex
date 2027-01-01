@@ -6,7 +6,7 @@ license: MIT
 
 # Thiết kế database ULex
 
-Schema đã thống nhất: `docs/system/thiet-ke.md` mục 8. Đổi khác với đó thì hỏi trước.
+Schema đã thống nhất: `docs/system/module.md`, khối SQL ở các mục `auth`, `notebook`, `qa`. Đổi khác với đó thì hỏi trước.
 
 ## 1. Phân tích
 

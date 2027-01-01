@@ -31,14 +31,14 @@ Tính năng:
 
 ## Cách hoạt động
 
-Thiết kế là Self-RAG rút gọn, thêm một vòng tìm lại. Mô hình viết và mô hình chấm là hai mô hình riêng.
+Thiết kế mở rộng InstructRAG (ICLR 2025): thêm mô hình chấm riêng, từ chối khi thiếu căn cứ và một vòng tìm lại. Mô hình viết và mô hình chấm là hai mô hình riêng.
 
 1. Gemini tách câu hỏi thành 1-3 ý. Câu hỏi gốc luôn được giữ để tìm kiếm.
 2. bge-m3 và pgvector tìm 8 điều gần nhất trong sổ.
 3. Qwen chấm độ liên quan (`ISREL`), giữ tối đa 4 điều.
 4. Gemini viết câu trả lời, mỗi câu gắn ID điều luật.
 5. Qwen chấm căn cứ (`ISSUP`) từng câu, bỏ câu không đạt.
-6. Nếu thiếu, viết lại câu tìm kiếm và chạy lại đúng một lần.
+6. Nếu không còn điều nào hoặc có câu bị bỏ, viết lại câu tìm kiếm và chạy lại bước 2-5 đúng một lần.
 7. Code backend quyết định `answered`, `partial` hoặc `refused`.
 
 Khi Qwen hoặc Gemini gặp lỗi kỹ thuật, hệ thống báo lỗi chứ không trả `refused`.
@@ -81,6 +81,7 @@ Mỗi lệnh chạy ở một terminal riêng, tính từ thư mục gốc.
 | `DATABASE_URL` | Chuỗi kết nối database | `postgres://ulex:<mật khẩu>@localhost:5432/ulex` |
 | `JUDGE` | Chọn mô hình chấm | `mock` |
 | `JUDGE_URL` | Địa chỉ `llama-server` của Qwen | `http://localhost:8080` |
+| `RETRY` | Bật (`1`) hoặc tắt (`0`) vòng tìm lại | `1` |
 | `EMBED_URL` | Địa chỉ `llama-server` của bge-m3 | `http://localhost:8081` |
 | `GEMINI_API_KEY` | Khoá Gemini, chỉ nằm ở backend | `<khoá>` |
 | `GEMINI_MODEL` | Tên mô hình Gemini | `<tên mô hình>` |
@@ -110,20 +111,24 @@ Danh sách đầy đủ các route ở [phần httpapi của tài liệu module]
 
 ## Đánh giá
 
-200 câu trên ALQAC 2025: 120 câu một điều, 30 câu nhiều điều, 50 câu bẫy (ẩn điều luật đúng). So sánh bốn bản:
+200 câu trên ALQAC 2025: 120 câu một điều, 30 câu nhiều điều, 50 câu bẫy (ẩn điều luật đúng). Các cấu hình ablation:
 
-| Bản | `JUDGE` | Mô hình chấm |
-| --- | --- | --- |
-| A | `none` | Không chấm |
-| B | `qwen-base` | Qwen gốc |
-| C | `qwen` | Qwen đã huấn luyện (sản phẩm chính) |
-| D | `gemini` | Gemini |
+| Cấu hình | `JUDGE` | `RETRY` | Mô tả |
+| --- | --- | --- | --- |
+| Baseline | - | - | InstructRAG-ICL (Llama-3-8B) gốc, nhận cùng 8 điều |
+| A | `none` | `0` | Không chấm |
+| B | `qwen-base` | `0` | Qwen gốc chấm |
+| B2 | `qwen-base` | `1` | Qwen gốc chấm, có tìm lại |
+| C | `qwen` | `0` | Qwen đã huấn luyện chấm |
+| Full | `qwen` | `1` | Qwen đã huấn luyện chấm, có tìm lại (sản phẩm chính) |
+| D | `gemini` | `1` | Gemini chấm, để tham khảo |
 
-Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Chưa có kết quả đo.
+Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Ngoài ra so Full với InstructRAG trên tập con PopQA. Chưa có kết quả đo. Chi tiết ở [thiết kế mục 6](docs/system/thiet-ke.md#6-tái-lập-nâng-cấp-và-đánh-giá).
 
 ## Cấu trúc thư mục dự kiến
 
 ```
+compose.yaml Database và toàn hệ thống khi demo
 backend/     FastAPI: auth, notebook, ingest, retrieval, qa, httpapi, platform
 web/         React Router + TypeScript
 training/    Notebook QLoRA, chạy trên Kaggle
@@ -133,12 +138,16 @@ docs/        Tài liệu thiết kế và bài báo tham khảo
 
 ## Tài liệu
 
-- [Tổng quan đề tài](docs/ULex.md)
+- [Tổng quan đề tài](docs/system/tong-quan.md)
 - [Thiết kế hệ thống](docs/system/thiet-ke.md)
 - [Chi tiết từng module](docs/system/module.md)
+- [Công nghệ](docs/system/tech-stack.md)
+- [Mô tả giao diện](docs/system/mo-ta-ui.md)
 - [Tìm kiếm: bge-m3 và BM25](docs/system/tim-kiem-bge-m3-va-bm25.md)
+- [Sơ đồ hệ thống](docs/system/diagram/)
+- [Bài báo tham khảo](docs/paper/README.md)
+- [Hướng dẫn đồ án của môn](docs/topic/HD_DoAnCuoiKy_HocMayCoBan_HK1_2026-2027.pdf)
 - [Quy tắc dự án](CLAUDE.md)
-- [Bài báo tham khảo](docs/paper/)
 
 ## Dữ liệu
 

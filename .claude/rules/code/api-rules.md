@@ -1,6 +1,6 @@
 # API và database
 
-Danh sách route và schema đầy đủ: `docs/system/thiet-ke.md` mục 8, 10. Đây là phần phải nhớ.
+Danh sách route và schema đầy đủ: `docs/system/module.md` (route ở mục `httpapi`, schema ở các mục `auth`, `notebook`, `qa`). Đây là phần phải nhớ.
 
 ## API
 
