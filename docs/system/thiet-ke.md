@@ -181,7 +181,7 @@ Phải có phụ lục khai báo công cụ AI đã dùng và bảng phân công
 | ------- | --- |
 | 1-3/1   | Đề cương; chạy thử InstructRAG trên Kaggle; hướng dẫn gán nhãn; luồng hỏi đáp chạy trọn với Gemini |
 | 4-6/1   | Xong bảng tái lập và báo cáo thẩm định; chuẩn bị dữ liệu train; gán nhãn kép |
-| 5-7/1   | Train 3 seed, gắn Qwen; quyết định ngày 7/1 |
+| 5-7/1   | Song song với mốc trên: train 3 seed khi dữ liệu train xong, gắn Qwen; quyết định ngày 7/1 |
 | 8-9/1   | Chạy Baseline trên ALQAC; Docker compose; sửa, train lại nếu cần |
 | 10-11/1 | Chạy ablation, kiểm định, đo vận hành; khoá code |
 | 12-14/1 | Paper, báo cáo nâng cấp, slide; clone repo sang máy khác chạy thử `docker compose up`; tổng duyệt |
@@ -189,4 +189,4 @@ Phải có phụ lục khai báo công cụ AI đã dùng và bảng phân công
 
 Chia gợi ý thành 5 mảng song song: backend và Docker; web; train QLoRA; tái lập InstructRAG, Baseline và đo vận hành; dữ liệu đánh giá và viết bài.
 
-Nếu trễ, cắt theo thứ tự: BM25, kho luật có sẵn, nhãn hiệu lực, tách câu hỏi. Không cắt: tái lập, ablation, 3 seed, kiểm định, đo vận hành, Docker. Nếu train không kịp, dùng `JUDGE=gemini` làm sản phẩm và báo cáo trung thực kết quả train.
+Nếu trễ, cắt theo thứ tự: điều dẫn chiếu, BM25, kho luật có sẵn, nhãn hiệu lực, tách câu hỏi. Không cắt: tái lập, ablation, 3 seed, kiểm định, đo vận hành, Docker. Nếu train không kịp, dùng `JUDGE=gemini` làm sản phẩm và báo cáo trung thực kết quả train.

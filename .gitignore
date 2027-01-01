@@ -236,3 +236,4 @@ data/
 datasets/
 *.gguf
 *.safetensors
+*.parquet

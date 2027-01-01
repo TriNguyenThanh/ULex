@@ -91,7 +91,7 @@ Git quản lý mã nguồn, Docker đóng gói và chạy hệ thống. Phần n
 | --- | --- |
 | Database | Container `db` trong `compose.yaml` |
 | Backend và web | Một image `app`, build nhiều tầng |
-| Qwen, bge-m3 | `llama-server` chạy ngoài Docker trên máy phát triển |
+| Qwen, bge-m3 | Khi phát triển: `llama-server` chạy ngoài Docker. Khi demo: hai dịch vụ `llama-server` trong `compose.yaml` ([thiet-ke.md](thiet-ke.md#7-vận-hành) mục 7) |
 
 - `Dockerfile` ở gốc: build web bằng Node; image cuối từ `python:3.12-slim`, cài `poppler-utils` (có `pdftotext`) và `backend/requirements.txt`, chứa `backend/` và `web/build/client`.
 - Hằng ngày vẫn dùng `uvicorn --reload` và `npm run dev`, Docker chỉ chạy database. Image `app` dùng cho demo và triển khai.

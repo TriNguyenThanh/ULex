@@ -144,6 +144,7 @@ docs/        Tài liệu thiết kế và bài báo tham khảo
 - [Công nghệ](docs/system/tech-stack.md)
 - [Mô tả giao diện](docs/system/mo-ta-ui.md)
 - [Tìm kiếm: bge-m3 và BM25](docs/system/tim-kiem-bge-m3-va-bm25.md)
+- [Pipeline và bài báo nguồn](docs/system/pipeline-va-bai-bao.md)
 - [Sơ đồ hệ thống](docs/system/diagram/)
 - [Bài báo tham khảo](docs/paper/README.md)
 - [Hướng dẫn đồ án của môn](docs/topic/HD_DoAnCuoiKy_HocMayCoBan_HK1_2026-2027.pdf)
