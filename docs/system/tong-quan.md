@@ -48,4 +48,4 @@ Các cấu hình ablation:
 
 Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Ngoài ra so Full với InstructRAG trên tập con PopQA.
 
-Thiết kế chung: [thiet-ke.md](thiet-ke.md). Chi tiết module: [module.md](module.md).
+Thiết kế chung: [thiet-ke.md](thiet-ke.md). Chi tiết module: [module.md](module.md). Pipeline và bài báo nguồn của từng bước: [pipeline-va-bai-bao.md](pipeline-va-bai-bao.md).
