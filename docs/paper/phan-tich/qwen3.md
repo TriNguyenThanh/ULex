@@ -57,19 +57,46 @@ Bài không nêu hidden size, số tham số không tính embedding hay kích th
 
 ## 3. Pipeline xử lý
 
-```
-Pre-training (mọi mô hình)
-  S1 General   : > 30T token, chuỗi 4.096, 119 ngôn ngữ
-  S2 Reasoning : ~5T token chất lượng cao (tăng STEM, code, suy luận, dữ liệu tổng hợp), chuỗi 4.096
-  S3 Long ctx  : hàng trăm tỷ token, chuỗi 32.768
-        |
-        v
-Post-training
-  Mô hình lớn (235B-A22B, 32B):
-    Stage 1 Long-CoT Cold Start -> Stage 2 Reasoning RL
-    -> Stage 3 Thinking Mode Fusion -> Stage 4 General RL
-  Mô hình nhỏ (0.6B, 1.7B, 4B, 8B, 14B, 30B-A3B):
-    Base -> Strong-to-Weak Distillation (off-policy -> on-policy) từ teacher lớn
+### Pipeline bằng lời
+
+Bài mô tả cách nhóm Qwen tạo ra cả họ mô hình Qwen3, từ 0.6B tới 235B.
+
+**Giai đoạn 1, đọc (pre-training), chung cho mọi mô hình:**
+
+1. Đọc rộng: hơn 30 nghìn tỉ token, 119 ngôn ngữ, chuỗi dài 4.096.
+2. Đọc sâu: khoảng 5 nghìn tỉ token chọn lọc, tăng toán, code, suy luận.
+3. Đọc dài: hàng trăm tỉ token, chuỗi dài 32.768.
+
+**Giai đoạn 2, dạy cách trả lời (post-training):**
+
+- **Mô hình lớn** (235B, 32B) qua 4 bước:
+  1. học viết lời giải dài từng bước;
+  2. học tăng cường trên bài toán có đáp án kiểm được;
+  3. gộp hai chế độ "nghĩ" và "không nghĩ" vào một mô hình;
+  4. học tăng cường cho hơn 20 loại việc chung.
+- **Mô hình nhỏ** (trong đó có 1.7B) không qua 4 bước trên. Chúng học lại từ mô hình lớn (distillation): trước bắt chước câu trả lời của thầy, sau tự trả lời rồi chỉnh cho phân phối xác suất giống thầy. Cách này tốn khoảng 1/10 chi phí.
+
+**Chế độ nghĩ.** Bật thì mô hình viết suy nghĩ trong khối `<think>` trước khi trả lời. Tắt thì khối này rỗng và mô hình trả lời ngay.
+
+ULex dùng Qwen3-1.7B làm mô hình chấm, **tắt** chế độ nghĩ vì chỉ cần trả lời Có/Không và cần nhanh. Bản gốc là cấu hình `qwen-base`; bản train thêm bằng QLoRA là cấu hình `qwen`.
+
+```mermaid
+flowchart TD
+  subgraph PRE["Pre-training, mọi mô hình"]
+    S1["S1 General: hơn 30T token<br/>chuỗi 4.096, 119 ngôn ngữ"] --> S2["S2 Reasoning: ~5T token chất lượng cao<br/>tăng STEM, code, suy luận, dữ liệu tổng hợp; chuỗi 4.096"]
+    S2 --> S3["S3 Long context: hàng trăm tỷ token<br/>chuỗi 32.768"]
+  end
+  subgraph BIG["Post-training mô hình lớn: 235B-A22B, 32B"]
+    P1["Stage 1: Long-CoT Cold Start"] --> P2["Stage 2: Reasoning RL"]
+    P2 --> P3["Stage 3: Thinking Mode Fusion"]
+    P3 --> P4["Stage 4: General RL"]
+  end
+  subgraph SMALL["Mô hình nhỏ: 0.6B, 1.7B, 4B, 8B, 14B, 30B-A3B"]
+    B0["Base"] --> D1["Strong-to-Weak Distillation<br/>off-policy rồi on-policy"]
+  end
+  S3 --> P1
+  S3 --> B0
+  P4 -.->|teacher| D1
 ```
 
 ### 3.1. Pre-training 3 giai đoạn (mục 3.2)

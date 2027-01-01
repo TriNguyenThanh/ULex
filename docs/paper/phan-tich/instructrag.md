@@ -36,17 +36,45 @@ Chat template chính thức của Llama-3-Instruct áp dụng cho mọi prompt (
 
 ## 3. Pipeline xử lý
 
-```
-Bước 1: Sinh lý do (trên tập train)
-  (q, a) + R(q) = {d1..dK} ──> M_phi (đóng băng, prompt Table 7) ──> rationale r
-  Kiểm tra r có chứa a (substring) ──> T+ = {(q, r)}
+### Pipeline bằng lời
 
-Bước 2a: InstructRAG-ICL (không train)
-  câu hỏi test q + R(q) + N cặp (q_i, r_i) lấy ngẫu nhiên từ T+ ──> M_theta (đóng băng) ──> r
+Ví dụ minh hoạ: câu hỏi "Thủ đô của Úc là gì?", kèm 5 đoạn Wikipedia tìm được. Có đoạn nói về Canberra, có đoạn chỉ nói Sydney là thành phố lớn nhất (nhiễu).
 
-Bước 2b: InstructRAG-FT (có train)
-  T+ kèm tài liệu {(q, r, D)} ──> SFT M_theta, max log p(r | q, D) (Eq. 1)
-  Suy luận: q + R(q) ──> M_theta ──> r (prompt Table 11, không ví dụ)
+1. **Tự sinh lý do (trên tập train).** Với mỗi câu hỏi train, bài đã có đáp án đúng (Canberra) và 5 đoạn tìm được. Một mô hình không train được yêu cầu viết lời giải thích: đoạn nào hữu ích, đoạn nào gây nhiễu, vì sao dẫn tới Canberra. Lời giải thích này gọi là "lý do". Chỉ giữ lý do có chứa đáp án.
+2. **Cách dùng thứ nhất, ICL (không train).** Gặp câu hỏi mới, đưa cho mô hình vài cặp (câu hỏi, lý do) lấy từ bước 1 làm mẫu, rồi đưa 5 đoạn của câu hỏi mới. Mô hình bắt chước: tự phân tích tài liệu rồi kết luận.
+3. **Cách dùng thứ hai, FT (có train).** Lấy các lý do ở bước 1 để fine-tune: nhìn câu hỏi và tài liệu thì viết lý do. Khi chạy thì không cần mẫu.
+4. **Chấm.** Đáp án chuẩn có xuất hiện trong văn bản mô hình viết ra không.
+
+Ý chính: mô hình tự dạy mình cách lọc tài liệu nhiễu bằng lời giải thích, không cần người viết lý do. Điểm yếu mà ULex sửa: lý do là văn bản tự do nên không kiểm được, và bài không bao giờ từ chối. ULex thay lý do bằng hai nhãn Có/Không và để code quyết định.
+
+### Chi tiết
+
+```mermaid
+flowchart TD
+  subgraph B1["Bước 1: Sinh lý do (tập train)"]
+    QA["(q, a) + R(q) = {d1..dK}"] --> MPHI["M_phi đóng băng<br/>prompt Table 7"]
+    MPHI --> R1["Lý do r"]
+    R1 --> CHK{"r chứa a?<br/>(substring)"}
+    CHK -->|Có| TPLUS["T+ = {(q, r)}"]
+  end
+
+  subgraph B2A["Bước 2a: InstructRAG-ICL (không train)"]
+    QT["q test + R(q)"] --> MICL["M_theta đóng băng<br/>prompt Table 10"]
+    EX["N cặp (q_i, r_i)<br/>lấy ngẫu nhiên"] --> MICL
+    MICL --> RICL["Lý do + câu trả lời"]
+  end
+
+  subgraph B2B["Bước 2b: InstructRAG-FT (có train)"]
+    TD["{(q, r, D)}"] --> SFT["SFT M_theta<br/>max log p(r | q, D), Eq. 1"]
+    SFT --> MFT["M_theta đã fine-tune"]
+    QF["q test + R(q)"] --> MFT
+    MFT --> RFT["Lý do + câu trả lời<br/>prompt Table 11, không ví dụ"]
+  end
+
+  TPLUS --> EX
+  TPLUS --> TD
+  RICL --> EVAL["Chấm: accuracy; em/pre/rec cho ASQA"]
+  RFT --> EVAL
 ```
 
 | Bước | Đầu vào | Đầu ra |

@@ -32,15 +32,36 @@
 
 ## 3. Pipeline xử lý
 
+### Pipeline bằng lời
+
+Ví dụ minh hoạ: câu hỏi "Ai vô địch World Cup 2014?", kèm 5 tài liệu. Có thể đủ căn cứ, thiếu căn cứ, hoặc toàn tài liệu lạc đề.
+
+Bài gồm hai phần: một cách **đo** và một cách **dạy**.
+
+**Đo (TRUST-SCORE)** hỏi ba câu, rồi lấy trung bình:
+
+1. **Trả lời hay từ chối có đúng lúc không?** Tài liệu đủ thì phải trả lời, thiếu thì phải từ chối. Trả lời bừa và từ chối nhầm đều bị phạt.
+2. **Nội dung có đúng không?** Chỉ tính phần đáp án có trong tài liệu. Mô hình trả lời đúng nhờ kiến thức riêng thì không được cộng điểm.
+3. **Trích dẫn có đỡ được câu không?** Mỗi câu phải được các tài liệu nó trích chứng minh, và không trích thừa.
+
+**Dạy (TRUST-ALIGN):**
+
+1. Tạo khoảng 70.000 cặp (câu hỏi, 5 tài liệu), trộn đủ loại: đủ căn cứ, thiếu, toàn nhiễu.
+2. Với mỗi cặp, tạo một câu trả lời **tốt**: GPT-4 ghép từ đáp án chuẩn và trích ít tài liệu nhất có thể. Nếu tài liệu không đủ thì câu tốt là câu từ chối.
+3. Tạo một câu trả lời **xấu**: một mô hình nhỏ đã SFT tự viết, thường mắc lỗi như trả lời bừa, từ chối nhầm, trích sai hoặc trích thừa.
+4. Giữ khoảng 19.000 cặp có lỗi nặng nhất, rồi dùng DPO dạy mô hình thích câu tốt hơn câu xấu.
+
+ULex lấy ý "mỗi câu gắn trích dẫn, kiểm từng câu với đúng tài liệu được trích" và "phạt cả trả lời bừa lẫn từ chối nhầm". ULex không dạy mô hình viết bằng DPO; việc từ chối do code quyết định.
+
 ### (a) TRUST-SCORE
 
 Ký hiệu: `A_G` là gold claim, `A_D` là claim suy ra được từ tài liệu D, `A_R` là claim trong câu trả lời. Câu hỏi là answerable nếu có tập con tài liệu entail ít nhất một gold claim (mục 2.2). Ở mức tập dữ liệu: `Ag` là tập câu answerable, `¬Ag` là tập câu unanswerable, `Ar` là tập câu mô hình trả lời, `¬Ar` là tập câu mô hình từ chối.
 
-```
-TRUST-SCORE = (F1_GR + F1_AC + F1_GC) / 3          (Eq. 16)
-  F1_GR : Grounded Refusals     (trả lời hay từ chối có đúng không)
-  F1_AC : Answer Correctness    (nội dung đúng, đã hiệu chỉnh theo D)
-  F1_GC : Grounded Citations    (trích dẫn có đỡ được câu không)
+```mermaid
+flowchart LR
+  GR["F1_GR: Grounded Refusals<br/>trả lời hay từ chối có đúng không"] --> TS["TRUST-SCORE<br/>(F1_GR + F1_AC + F1_GC) / 3, Eq. 16"]
+  AC["F1_AC: Answer Correctness<br/>nội dung đúng, đã hiệu chỉnh theo D"] --> TS
+  GC["F1_GC: Grounded Citations<br/>trích dẫn có đỡ được câu không"] --> TS
 ```
 
 **Grounded Refusals (F1_GR), Phụ lục D.1, Eq. 1-7.** Macro F1 của hai lớp:
@@ -67,17 +88,16 @@ TRUST-SCORE = (F1_GR + F1_AC + F1_GC) / 3          (Eq. 16)
 
 ### (b) TRUST-ALIGN
 
-```
-ASQA / QAMPARI / ELI5 (train)
-  -> phân cụm câu hỏi, Mixtral-8x7B chấm độ khó, giữ cụm >= 4   ~10K câu (3K/3K/4K)
-  -> retriever lấy top 100, TRUE-NLI gán mẫu entail từng gold claim
-  -> chọn 5 "oracle docs" đạt EM recall bằng top 100
-  -> ghép lại nhiều bộ 5 tài liệu (đủ, thiếu, toàn nhiễu), trộn thứ tự  ~70K cặp (q, D)
-  -> r+ : GPT-4 ghép gold claim thành câu trả lời, gán trích dẫn bằng
-          tập tài liệu nhỏ nhất phủ claim (tham lam); câu unanswerable: câu từ chối
-  -> r- : LLaMA-2-7b SFT (M_sft) trả lời 70K cặp, 40K có hallucination
-          xếp theo mức nặng e_q = Σ e_i · w_i, lấy top 50%      ~19K cặp
-  -> DPO trên (q, D, r+, r-)
+```mermaid
+flowchart TD
+  SRC["ASQA / QAMPARI / ELI5 (train)"] --> CL["Phân cụm câu hỏi, Mixtral-8x7B chấm độ khó<br/>giữ cụm ≥ 4: ~10K câu (3K/3K/4K)"]
+  CL --> RT["Retriever lấy top 100<br/>TRUE-NLI gán mẫu entail từng gold claim"]
+  RT --> ORC["Chọn 5 oracle docs<br/>đạt EM recall bằng top 100"]
+  ORC --> MIX["Ghép nhiều bộ 5 tài liệu: đủ, thiếu, toàn nhiễu<br/>trộn thứ tự: ~70K cặp (q, D)"]
+  MIX --> POS["r+: GPT-4 ghép gold claim thành câu trả lời<br/>trích dẫn bằng tập tài liệu nhỏ nhất phủ claim (tham lam)<br/>câu unanswerable: câu từ chối"]
+  MIX --> NEG["r-: LLaMA-2-7b SFT (M_sft) trả lời 70K cặp, 40K có hallucination<br/>xếp theo mức nặng e_q = Σ e_i · w_i, lấy top 50%: ~19K cặp"]
+  POS --> DPO["DPO trên (q, D, r+, r-)"]
+  NEG --> DPO
 ```
 
 - Câu unanswerable được tạo bằng cách thay tài liệu đúng bằng tài liệu giống tài liệu đúng nhưng không entail gold claim nào (Phụ lục E.3, Figure 3).

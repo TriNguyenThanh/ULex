@@ -42,6 +42,26 @@ Prompt, ví dụ in-context và số tài liệu tìm mỗi lượt được coi
 
 ## 3. Pipeline xử lý
 
+### Pipeline bằng lời
+
+Ví dụ minh hoạ: câu hỏi hai bước "Đạo diễn phim Titanic sinh năm nào?". Phải biết đạo diễn là ai trước, rồi mới tìm năm sinh.
+
+**Khi chạy**, hệ thống lặp:
+
+1. **Trả lời thử.** Mô hình lớn (Reasoner) trả lời bằng thông tin đang có, kèm lý do. Lượt đầu chưa có tài liệu nào.
+2. **Hỏi người chấm.** Một mô hình nhỏ riêng (Critic, Flan-T5) xem câu hỏi, tài liệu, câu trả lời thử và lý do, rồi trả lời: đủ thông tin chưa?
+   - Đủ (Accept): trả câu trả lời cho người dùng.
+   - Chưa đủ (Reject): bỏ câu trả lời thử.
+3. **Tìm thêm.** Reasoner viết truy vấn mới (ví dụ "đạo diễn phim Titanic"), BM25 tìm tài liệu, tài liệu được thêm vào ngữ cảnh. Quay lại bước 1, tối đa T lượt.
+
+**Khi train Critic ("tự luyện")**, không cần người gán nhãn tài liệu:
+
+1. Cho hệ thống tự chạy nhiều lượt trên câu hỏi đã có đáp án.
+2. Mỗi lượt ghi lại câu trả lời thử: trùng đáp án thì nhãn Accept, sai thì Reject.
+3. Dùng các mẫu đó train Critic. Dữ liệu có cả trường hợp thiếu thông tin (lượt sớm) lẫn thừa thông tin (lượt muộn).
+
+ULex lấy ý "người chấm nhỏ riêng" và "thiếu căn cứ thì tìm thêm", nhưng chỉ tìm thêm đúng một lần, và để code quyết định thay cho Critic.
+
 ### 3.1. Suy luận (Figure 2, Mục 3.1)
 
 1. Answer Generation. Vào: câu hỏi Q, ngữ cảnh C (rỗng ở lượt 0). Reasoner ra câu trả lời A' và lý do r.
@@ -51,12 +71,15 @@ Prompt, ví dụ in-context và số tài liệu tìm mỗi lượt được coi
 3. Information Retrieval. Vào: Q, C. Reasoner sinh truy vấn q; Retriever trả tài liệu d; C = C ∪ {q, d}.
 4. Quay lại bước 1. Dừng khi Critic Accept hoặc đạt số lượt tối đa T.
 
-```
-        Q ──> [Reasoner: trả lời] ──(A', r)──> [Critic] ──Accept──> A' (kết quả)
-                   ^                              |
-                   |                            Reject
-                   |                              v
-              C = C ∪ {q,d} <──[Retriever BM25]<──q──[Reasoner: sinh truy vấn]
+```mermaid
+flowchart LR
+  Q["Q, C<br/>C rỗng ở lượt 0"] --> ANS["Reasoner: trả lời"]
+  ANS -->|"A', r"| CR{"Critic"}
+  CR -->|Accept| OUT["A' (kết quả)"]
+  CR -->|Reject| QG["Reasoner: sinh truy vấn q"]
+  QG -->|q| BM["Retriever BM25"]
+  BM -->|d| UPD["C = C ∪ {q, d}"]
+  UPD -->|"lặp, tối đa T lượt"| ANS
 ```
 
 Khi đạt T lượt mà Critic vẫn Reject, hệ thống trả gì: bài không nêu.
@@ -71,12 +94,16 @@ Với mỗi cặp (Q, A), lặp t = 0..T-1:
 2. Gán nhãn: A' = A thì Accept, ngược lại Reject. Ghi mẫu x = {Q, C, A', r} với nhãn y.
 3. Dù nhãn nào cũng đi tiếp: Reasoner sinh q_t, Retriever trả d_t, C = C ∪ {q_t, d_t}.
 
-```
-(Q, A) ──> lượt 0: R(Q, ∅)      -> A'_0 ──so với A──> mẫu 0 (Accept/Reject)
-       ──> lượt 1: R(Q, {q1,d1}) -> A'_1 ──so với A──> mẫu 1
-       ...
-       ──> lượt T-1                                  -> mẫu T-1
-Kết quả: D gồm M = N x T mẫu, có cả nhãn dương và âm
+```mermaid
+flowchart TD
+  QA["(Q, A) có sẵn"] --> GEN["Lượt t: Reasoner sinh (A', r) từ (Q, C)"]
+  GEN --> CMP{"A' = A?"}
+  CMP -->|Có| ACC["Mẫu {Q, C, A', r}, nhãn Accept"]
+  CMP -->|Không| REJ["Mẫu {Q, C, A', r}, nhãn Reject"]
+  ACC --> NEXT["Reasoner sinh q_t, Retriever trả d_t<br/>C = C ∪ {q_t, d_t}"]
+  REJ --> NEXT
+  NEXT -->|"t + 1, tới T - 1"| GEN
+  NEXT -->|"hết T lượt"| DS["D gồm M = N x T mẫu<br/>có cả nhãn dương và âm"]
 ```
 
 Điểm chính:

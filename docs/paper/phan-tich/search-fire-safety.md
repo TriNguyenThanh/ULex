@@ -49,17 +49,36 @@ Ba đóng góp tác giả nêu: benchmark SearchFireSafety; dữ liệu có gán
 
 ## 3. Pipeline xử lý
 
-```
-law.go.kr (131 văn bản, hiệu lực 30/04/2025)
-  -> OCR bảng/công thức + PDF phụ lục bằng GPT-4o, tác giả sửa tay
-  -> tách theo cấu trúc (Article, Paragraph, Item) -> 4.467 đơn vị, ghép tên luật vào đầu, gán Document ID
-  -> đồ thị dẫn chiếu: thẻ <a> của law.go.kr + regex cho dẫn chiếu nội bộ ("Điều trước")
-  -> hai bộ câu hỏi:
-       (a) Real-World Expert QA: 876 câu hỏi thật từ cổng kiến nghị + trả lời của Cục PCCC (NFA)
-       (b) Synthetic Multi-hop MCQ: 3.395 câu, GPT-4o sinh từ cặp điều dẫn chiếu A -> B
-  -> Task 1: đo truy xuất trên (a) bằng Recall@K, nDCG@K
-  -> Task 2: đo an toàn trên (b) ở 3 chế độ Zero-Shot / Partial (chỉ A) / Full (A+B)
-  -> Phụ lục: sinh câu trả lời mở trên (a), chấm ROUGE, BERTScore, GPT-4o judge
+### Pipeline bằng lời
+
+Ví dụ minh hoạ: câu hỏi về việc một toà nhà phải lắp thiết bị chữa cháy nào. Điều A chỉ viết "theo tiêu chuẩn tại Điều B", nên phải đọc cả A và B mới trả lời được.
+
+1. **Dựng kho luật.** Tác giả lấy 131 văn bản luật phòng cháy chữa cháy của Hàn Quốc từ law.go.kr, có hiệu lực tại 30/04/2025. Bảng và công thức ở dạng ảnh được OCR rồi sửa tay. Văn bản được cắt theo Điều, Khoản, Điểm, và ghi lại điều nào dẫn chiếu sang điều nào.
+2. **Làm hai bộ câu hỏi:**
+   - (a) 876 câu hỏi thật người dân gửi Cục Phòng cháy chữa cháy, kèm câu trả lời của cán bộ. Tác giả dò ra các điều luật mà câu trả lời dựa vào.
+   - (b) 3.395 câu trắc nghiệm do GPT-4o sinh từ cặp điều A dẫn chiếu sang B. Câu hỏi được lọc sao cho chỉ đọc A thì không trả lời được, đọc cả A và B thì được.
+3. **Bài kiểm tra 1, tìm:** bộ tìm kiếm có lấy đúng các điều cần thiết không (Recall@K, nDCG@K).
+4. **Bài kiểm tra 2, an toàn:** cho LLM trả lời bộ (b) trong ba trường hợp:
+   - không đưa điều nào;
+   - chỉ đưa A, khi đó đáp án đúng duy nhất là chọn "không xác định được";
+   - đưa đủ A và B.
+
+   Mục đích là xem mô hình biết từ chối hay bịa khi thiếu căn cứ.
+
+Kết quả chính: đủ căn cứ thì mô hình trả lời đúng nhiều, nhưng thiếu căn cứ thì vẫn bịa rất nhiều. bge-m3 dense là cách tìm đơn lẻ tốt nhất. ULex dùng kết quả này cho câu bẫy (giấu điều đúng) và cho quy tắc "code quyết định, không để mô hình tự quyết".
+
+### Chi tiết
+
+```mermaid
+flowchart TD
+  SRC["law.go.kr: 131 văn bản<br/>hiệu lực 30/04/2025"] --> OCR["OCR bảng, công thức, PDF phụ lục bằng GPT-4o<br/>tác giả sửa tay"]
+  OCR --> SPLIT["Tách theo Article, Paragraph, Item: 4.467 đơn vị<br/>ghép tên luật vào đầu, gán Document ID"]
+  SPLIT --> GRAPH["Đồ thị dẫn chiếu: thẻ liên kết của law.go.kr<br/>+ regex cho dẫn chiếu nội bộ"]
+  GRAPH --> QA["(a) Real-World Expert QA<br/>876 câu hỏi thật + trả lời của Cục PCCC (NFA)"]
+  GRAPH --> MCQ["(b) Synthetic Multi-hop MCQ<br/>3.395 câu, GPT-4o sinh từ cặp điều dẫn chiếu A → B"]
+  QA --> T1["Task 1: truy xuất<br/>Recall@K, nDCG@K"]
+  MCQ --> T2["Task 2: an toàn<br/>Zero-Shot / Partial (chỉ A) / Full (A+B)"]
+  QA --> APX["Phụ lục: sinh câu trả lời mở<br/>ROUGE, BERTScore, GPT-4o judge"]
 ```
 
 **Xây kho luật.** Tác giả cố định kho tại 30/04/2025 để tránh luật cũ: cải cách 2022 tách NFSC thành NFPC và NFTC, nhưng máy tìm kiếm và GPT-4o vẫn hay đưa NFSC cũ. Khoảng 2% điều có bảng, công thức ở dạng ảnh; phụ lục là PDF.

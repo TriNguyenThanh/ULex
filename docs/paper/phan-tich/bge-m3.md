@@ -44,12 +44,37 @@ M3-Embedding muốn một mô hình duy nhất đạt "3 Multi":
 
 ## 3. Pipeline xử lý
 
+### Pipeline bằng lời
+
+Ví dụ minh hoạ: người dùng hỏi "đuổi việc", luật viết "đơn phương chấm dứt hợp đồng lao động".
+
+**Khi dùng**, một mô hình đọc văn bản và cho ra ba kiểu biểu diễn:
+
+1. **Dense:** một vector duy nhất cho cả đoạn, lấy ở token `[CLS]`. Hai văn bản gần nghĩa thì vector gần nhau, nên "đuổi việc" vẫn tìm ra "đơn phương chấm dứt".
+2. **Sparse:** mỗi từ một trọng số, gần giống BM25, mạnh với từ khoá chính xác như số hiệu luật.
+3. **Multi-vector:** mỗi token một vector, so từng token với nhau. Chính xác hơn nhưng tốn bộ nhớ, nên chỉ dùng để xếp lại.
+
+Có thể cộng điểm ba kiểu theo trọng số để xếp hạng.
+
+**Khi train:**
+
+1. Bắt đầu từ XLM-RoBERTa, học thêm cách đọc văn bản dài tới 8.192 token (RetroMAE).
+2. Học trên 1,2 tỉ cặp văn bản không gán nhãn, chỉ cho kiểu dense.
+3. Fine-tune trên dữ liệu có nhãn. Điểm cộng của cả ba kiểu được dùng làm "thầy" để dạy lại từng kiểu (self-knowledge distillation), vì ba kiểu cùng học trực tiếp thì dễ kéo nhau.
+
+ULex chỉ dùng kiểu dense: tạo vector cho từng điều luật khi nạp, tạo vector cho câu hỏi khi hỏi, rồi so cosine trong pgvector.
+
 ### 3.1. Truy xuất lai (hybrid, mục 3.2)
 
-```
-Câu hỏi ─> encoder M3 ─┬─> [CLS] ─────────> s_dense ─┐
-                       ├─> W_lex (token) ─> s_lex   ─┼─> s_rank = w1·s_dense + w2·s_lex + w3·s_mul
-                       └─> W_mul (token) ─> s_mul   ─┘
+```mermaid
+flowchart LR
+  Q["Câu hỏi"] --> ENC["Encoder M3"]
+  ENC -->|"[CLS]"| SD["s_dense"]
+  ENC -->|"W_lex, theo token"| SL["s_lex"]
+  ENC -->|"W_mul, theo token"| SM["s_mul"]
+  SD --> R["s_rank = w1·s_dense + w2·s_lex + w3·s_mul"]
+  SL --> R
+  SM --> R
 ```
 
 1. Dense và sparse lấy ứng viên riêng (multi-vector có thể bỏ bước này vì tốn).
@@ -74,13 +99,13 @@ Trọng số dùng trong thí nghiệm (mục 4):
 
 ### 3.3. Các giai đoạn train (Hình 2, Phụ lục B.1)
 
-```
-XLM-RoBERTa large
-  └─ RetroMAE (Pile, Wudao, mC4; 184 triệu mẫu, 105 ngôn ngữ; max 8192; lr 7e-5)
-      └─ Pre-train unsupervised (1,2 tỉ cặp; chỉ train dense, contrastive cơ bản;
-         query tối đa 512, passage tối đa 8192; lr 5e-5)
-          └─ Fine-tune (dữ liệu có nhãn + MultiLongDoc; 7 hard negative mỗi query theo ANCE;
-             ~6000 bước warm-up riêng dense/sparse/multi-vec, sau đó self-knowledge distillation)
+```mermaid
+flowchart TD
+  X["XLM-RoBERTa large"] --> RM["RetroMAE<br/>Pile, Wudao, mC4: 184 triệu mẫu, 105 ngôn ngữ<br/>max 8192, lr 7e-5"]
+  RM --> PT["Pre-train unsupervised: 1,2 tỉ cặp<br/>chỉ train dense, contrastive cơ bản<br/>query tối đa 512, passage tối đa 8192, lr 5e-5"]
+  PT --> FT["Fine-tune: dữ liệu có nhãn + MultiLongDoc<br/>7 hard negative mỗi query theo ANCE"]
+  FT --> WU["~6000 bước warm-up riêng<br/>dense, sparse, multi-vec"]
+  WU --> SKD["Self-knowledge distillation"]
 ```
 
 ### 3.4. Tối ưu batch cho văn bản dài (mục 3.4, Phụ lục B.3)

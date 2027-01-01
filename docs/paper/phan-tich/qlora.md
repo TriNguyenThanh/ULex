@@ -33,23 +33,31 @@ Nhận xét về bộ nhớ (mục 2): với LLaMA 7B, batch 1, LoRA cỡ 0,2% t
 
 ## 3. Pipeline xử lý
 
-```
-Mô hình gốc (trọng số 16/32-bit)
-   |
-   | 1. Lượng tử hoá từng block 64 trọng số sang NF4 (absmax -> [-1,1])
-   | 2. Lượng tử hoá hằng số c2 sang FP8, block 256 (Double Quantization)
-   v
-Mô hình gốc 4-bit, đóng băng
-   |
-   | 3. Gắn LoRA (L1, L2, kiểu BF16) vào mọi lớp linear
-   v
-Forward: với mỗi lớp, dequant NF4 -> BF16, nhân ma trận 16-bit, cộng nhánh LoRA
-   |
-Backward: tính dE/dX qua trọng số đã dequant (BF16), chỉ tính dE/dL cho adapter
-   |
-Optimizer (paged): cập nhật L1, L2; trạng thái optimizer có thể đẩy sang RAM CPU
-   v
-Adapter LoRA đã train (mô hình gốc 4-bit không đổi)
+### Pipeline bằng lời
+
+Hình dung: mô hình gốc là một cuốn sách rất dày. Sách được nén nhỏ lại và khoá, không sửa. Bên cạnh có một cuốn sổ tay mỏng (LoRA) để ghi điều cần học thêm. Khi train, chỉ cuốn sổ tay được sửa.
+
+1. **Nén mô hình gốc.** Trọng số chia thành từng khối 64 số, mỗi khối nén xuống 4-bit theo kiểu NF4. NF4 hợp với trọng số phân bố quanh 0.
+2. **Nén cả phần phụ.** Mỗi khối có một hằng số để giải nén; các hằng số này cũng được nén tiếp (double quantization) để tiết kiệm thêm bộ nhớ.
+3. **Gắn sổ tay.** Thêm các ma trận LoRA nhỏ vào mọi lớp linear của mô hình.
+4. **Mỗi bước train:** giải nén tạm trọng số sang 16-bit để tính, cộng thêm phần của LoRA, tính sai số, rồi chỉ cập nhật LoRA. Mô hình gốc 4-bit giữ nguyên.
+5. **Khi GPU đầy:** trạng thái optimizer được tạm đẩy sang RAM (paged optimizer), tránh tràn bộ nhớ.
+
+Kết quả của bài: fine-tune được mô hình 65B trên một GPU 48 GB mà gần bằng chất lượng fine-tune 16-bit. ULex dùng cách này để train Qwen3-1.7B trên T4 của Kaggle, rồi gộp LoRA vào mô hình và xuất GGUF.
+
+### Chi tiết
+
+```mermaid
+flowchart TD
+  W["Mô hình gốc, trọng số 16/32-bit"] --> NF4["Lượng tử hoá từng block 64 trọng số sang NF4<br/>absmax về [-1, 1]"]
+  NF4 --> DQ["Double Quantization:<br/>lượng tử hoá hằng số c2 sang FP8, block 256"]
+  DQ --> FROZEN["Mô hình gốc 4-bit, đóng băng"]
+  FROZEN --> LORA["Gắn LoRA L1, L2 (BF16)<br/>vào mọi lớp linear"]
+  LORA --> FWD["Forward: mỗi lớp dequant NF4 sang BF16<br/>nhân ma trận 16-bit, cộng nhánh LoRA"]
+  FWD --> BWD["Backward: tính dE/dX qua trọng số đã dequant (BF16)<br/>chỉ tính dE/dL cho adapter"]
+  BWD --> OPT["Paged optimizer: cập nhật L1, L2<br/>trạng thái optimizer có thể đẩy sang RAM CPU"]
+  OPT -->|"batch tiếp theo"| FWD
+  OPT --> OUT["Adapter LoRA đã train<br/>mô hình gốc 4-bit không đổi"]
 ```
 
 Công thức chính (mục 3, công thức 5 và 6):

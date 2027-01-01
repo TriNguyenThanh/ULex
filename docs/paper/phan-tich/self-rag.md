@@ -33,6 +33,27 @@
 
 ## 3. Pipeline xử lý
 
+### Pipeline bằng lời
+
+Ví dụ minh hoạ: câu hỏi "Ai phát minh ra điện thoại?".
+
+**Khi chạy**, mô hình viết câu trả lời từng đoạn một. Trước mỗi đoạn, nó tự hỏi:
+
+1. **Có cần tìm tài liệu không?** (`Retrieve`). Câu hỏi kiến thức như ví dụ thì cần; câu "viết một bài thơ" thì không.
+2. Nếu cần, tìm K tài liệu. Với **mỗi** tài liệu, mô hình tự làm ba việc:
+   - chấm tài liệu có liên quan không (`ISREL`);
+   - viết thử một đoạn dựa trên tài liệu đó;
+   - chấm đoạn vừa viết có được tài liệu chứng minh không (`ISSUP`) và có hữu ích không (`ISUSE`, thang 1-5).
+3. Cộng điểm các nhãn, chọn đoạn tốt nhất, rồi viết tiếp đoạn sau.
+
+**Khi train**, bài cần dữ liệu có sẵn các nhãn này:
+
+1. GPT-4 gán nhãn cho một lượng mẫu nhỏ, dùng để train một "người chấm" (critic) Llama2-7B.
+2. Critic gán nhãn cho khoảng 145.000 câu trả lời mẫu, chèn nhãn và tài liệu vào giữa câu.
+3. Dùng dữ liệu đó train mô hình chính, để nó tự viết cả câu trả lời lẫn nhãn. Khi chạy không cần critic nữa.
+
+ULex lấy hai nhãn `ISREL`, `ISSUP` và cách chấm theo từng câu. Khác biệt: ở ULex, mô hình chấm (Qwen) tách riêng khỏi mô hình viết (Gemini), không tự chấm bài mình viết.
+
 ### 3.1. Bốn loại reflection token (Table 1, phụ lục A.1)
 
 | Token | Đầu vào | Giá trị | Ý nghĩa |
@@ -48,21 +69,15 @@ Theo prompt GPT-4 ở Table 11, `Fully supported` chỉ dùng khi câu trả l�
 
 ### 3.2. Huấn luyện (mục 3.2, Algorithm 2)
 
-```
-Dữ liệu (x, y) gốc
-   │  lấy mẫu
-   ▼
-GPT-4 + prompt riêng cho từng loại token ──> D_critic (x, y, r)
-   │  train critic C (Llama2-7B), Eq. 1: max log p_C(r | x, y)
-   ▼
-Critic C chạy offline trên toàn bộ 145.619 cặp (x, y)
-   │  chèn Retrieve, đoạn <p>tài liệu</p>, ISREL, ISSUP, ISUSE vào y
-   ▼
-D_gen
-   │  train generator M, Eq. 2: max log p_M(y, r | x)
-   │  che phần tài liệu <p>...</p> khi tính loss
-   ▼
-Generator M tự sinh cả câu trả lời lẫn reflection token
+```mermaid
+flowchart TD
+  XY["Dữ liệu (x, y) gốc"] -->|lấy mẫu| GPT4["GPT-4 + prompt riêng<br/>cho từng loại token"]
+  GPT4 --> DC["D_critic (x, y, r)"]
+  DC --> C["Train critic C (Llama2-7B)<br/>Eq. 1: max log p_C(r | x, y)"]
+  C --> INS["C chạy offline trên 145.619 cặp (x, y)<br/>chèn Retrieve, đoạn tài liệu, ISREL, ISSUP, ISUSE vào y"]
+  INS --> DG["D_gen"]
+  DG --> M["Train generator M<br/>Eq. 2: max log p_M(y, r | x)<br/>che phần tài liệu khi tính loss"]
+  M --> OUT["Generator M tự sinh<br/>câu trả lời và reflection token"]
 ```
 
 - Dữ liệu critic: 12.594 mẫu `Retrieve` (bài in là "1,2594"), 11.181 `ISSUP`, 19.317 `ISREL`, 3.831 `ISUSE` (phụ lục A.1).
@@ -71,12 +86,14 @@ Generator M tự sinh cả câu trả lời lẫn reflection token
 
 ### 3.3. Suy luận có điều khiển (mục 3.3, Algorithm 1, phụ lục A.3)
 
-```
-(x, y<t) ──> M đoán Retrieve
-   ├─ No  ──> M sinh y_t ──> M chấm ISUSE
-   └─ Yes ──> R tìm K tài liệu
-               └─ với mỗi d (song song): M chấm ISREL, sinh y_t, chấm ISSUP, ISUSE
-                    └─ xếp hạng các y_t theo điểm, beam search mức segment
+```mermaid
+flowchart TD
+  IN["x và các segment trước y_t"] --> RET{"M đoán Retrieve"}
+  RET -->|No| GEN0["M sinh y_t"]
+  GEN0 --> USE0["M chấm ISUSE"]
+  RET -->|Yes| R["R tìm K tài liệu"]
+  R --> PAR["Với mỗi d, song song:<br/>M chấm ISREL, sinh y_t, chấm ISSUP, ISUSE"]
+  PAR --> RANK["Xếp hạng các y_t theo điểm<br/>beam search mức segment"]
 ```
 
 1. Tìm thích ứng: tìm khi p(Retrieve=Yes) / (p(Yes) + p(No)) > ngưỡng δ. Mặc định δ = 0,2; ALCE dùng δ = 0 vì cần trích dẫn (mục 4.3).

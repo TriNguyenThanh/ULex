@@ -38,25 +38,41 @@
 
 ## 3. Pipeline xử lý
 
+### Pipeline bằng lời
+
+Ví dụ minh hoạ, không lấy từ bài: premise là một khoản luật, "Người lao động làm việc đủ 12 tháng được nghỉ hằng năm 12 ngày làm việc". Hypothesis "Người làm đủ một năm có 12 ngày phép" là **Entailment**, vì suy ra được từ premise. Hypothesis "Người làm đủ một năm có 15 ngày phép" là **Non-entailment**.
+
+Bài làm bộ dữ liệu qua 7 bước:
+
+1. **Thu thập.** Lấy 514 văn bản luật từ luatvietnam.vn, tính đến 02/2025, bỏ văn bản sửa đổi, bổ sung.
+2. **Làm sạch.** Bỏ văn bản hết hiệu lực, còn 168 văn bản. Xoá ký tự trang trí, chữ ký.
+3. **Cắt premise.** Cắt theo khoản hoặc điểm, thêm ngữ cảnh điều khi cần. Được 20.860 premise.
+4. **Chỉnh prompt.** Thử 6 vòng, mỗi vòng 50 mẫu, đến khi các người chấm đồng ý cao (kappa ≥ 0,85).
+5. **Sinh hypothesis.** Gemini 2.5 Flash viết câu theo 19 luật. Có luật đúng, như đổi chủ động bị động, thay từ đồng nghĩa. Có luật sai, như đổi con số, đổi thời gian, thêm điều kiện mâu thuẫn.
+6. **Gán lại nhãn.** Ba mô hình khác (GPT-4o, DeepSeek-R1, LLaMA-4) chấm lại, không thấy nhãn gốc. Ít nhất 2/3 đồng ý thì giữ, 1/3 thì người kiểm tay, 0/3 thì bỏ.
+7. **Làm khó hơn.** Tìm các từ khiến mô hình đoán nhãn mà không cần đọc premise, ví dụ "không cần", rồi viết lại câu có các từ đó.
+
+Cuối cùng chia train/dev/test sao cho mọi hypothesis của cùng một premise nằm chung một tập. Tổng cộng 42.012 cặp.
+
+ULex dự định dùng dạng "điều luật + câu khẳng định -> Có/Không" để dạy Qwen chấm `ISSUP`. Hai vướng mắc: dữ liệu chưa công bố, và hypothesis do Gemini sinh.
+
+### Chi tiết
+
 Bảy bước (Figure 2, mục 4.1):
 
-```
-(1) Crawl luatvietnam.vn ---> 514 văn bản (bỏ văn bản sửa đổi, bổ sung), đến 02/2025
-        |
-(2) Tiền xử lý: bỏ tay văn bản hết hiệu lực -> 168 văn bản; xoá ký tự trang trí, chữ ký
-        |
-(3) Tách premise theo luật cấu trúc (Table 3), ghi metadata (Table 4) -> 20.860 premise
-        |
-(4) Tối ưu prompt: thử 50 mẫu/vòng, 6 vòng, chọn prompt có Fleiss' kappa >= 0,85
-        |
-(5) Gemini-2.5 Flash sinh hypothesis theo 19 luật sinh (Table 6)
-        |
-(6) GPT-4o + DeepSeek-R1 + LLaMA-4 Scout gán lại nhãn, không thấy nhãn gốc
-        |   >= 2/3 đồng ý: giữ | 1/3: người kiểm tay | 0/3: bỏ
-        |
-(7) Kiểm độ khó: CafeBERT hypothesis-only, PMI token-nhãn, Gemini viết lại câu có token mồi
-        |
-    Chia 8:1:1, mọi hypothesis cùng premise vào cùng tập -> 42.012 cặp
+```mermaid
+flowchart TD
+  S1["(1) Crawl luatvietnam.vn<br/>514 văn bản, bỏ văn bản sửa đổi, bổ sung; đến 02/2025"] --> S2["(2) Tiền xử lý: bỏ tay văn bản hết hiệu lực, còn 168<br/>xoá ký tự trang trí, chữ ký"]
+  S2 --> S3["(3) Tách premise theo luật cấu trúc (Table 3)<br/>ghi metadata (Table 4): 20.860 premise"]
+  S3 --> S4["(4) Tối ưu prompt: 50 mẫu/vòng, 6 vòng<br/>chọn prompt có Fleiss' kappa ≥ 0,85"]
+  S4 --> S5["(5) Gemini-2.5 Flash sinh hypothesis<br/>theo 19 luật sinh (Table 6)"]
+  S5 --> S6{"(6) GPT-4o, DeepSeek-R1, LLaMA-4 Scout<br/>gán lại nhãn, không thấy nhãn gốc"}
+  S6 -->|"≥ 2/3 đồng ý"| KEEP["Giữ"]
+  S6 -->|"1/3"| HUM["Người kiểm tay"]
+  S6 -->|"0/3"| DROP["Bỏ"]
+  KEEP --> S7["(7) Kiểm độ khó: CafeBERT hypothesis-only, PMI token-nhãn<br/>Gemini viết lại câu có token mồi"]
+  HUM --> S7
+  S7 --> SPL["Chia 8:1:1, mọi hypothesis cùng premise vào cùng tập<br/>42.012 cặp"]
 ```
 
 Chi tiết từng bước:
