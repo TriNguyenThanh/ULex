@@ -114,6 +114,11 @@ Khai trong `ulex/qa/ports.py`:
 class Searcher(Protocol):
     async def find(self, notebook_id: int,
                    queries: list[str], k: int) -> list[Article]: ...
+    async def revision(self, notebook_id: int) -> str: ...  # đổi khi tài liệu ready của sổ đổi
+
+class AnswerCache(Protocol):
+    async def get(self, key: str) -> Answer | None: ...
+    async def put(self, key: str, answer: Answer) -> None: ...
 
 class Judge(Protocol):
     async def is_relevant(self, question: str, article: str) -> bool: ...
@@ -134,17 +139,32 @@ Lỗi kỹ thuật là exception (ví dụ `ModelError`), từ chối là `Answe
 | `none`      | Không chấm, luôn cho qua                 | A                 |
 | `qwen-base` | Qwen gốc chấm                            | B, B2             |
 | `qwen`      | Qwen đã train chấm                       | C, Full           |
-| `gemini`    | Gemini chấm; dùng khi dev và dự phòng    | D                 |
+| `qwen-8b`   | Qwen3-8B (bộ viết) chấm; dự phòng        | D                 |
 | `mock`      | Bản giả, dùng làm giao diện và test      | -                 |
 
-`RETRY=1` (mặc định) bật bước 6 bên dưới; `RETRY=0` tắt, chỉ dùng khi chạy ablation. Sản phẩm chính là cấu hình Full: `JUDGE=qwen RETRY=1`. Bảng ablation đầy đủ ở [thiet-ke.md](thiet-ke.md#63-ablation).
+| `WRITER`          | Ý nghĩa                                                                 | Cấu hình ablation |
+| ----------------- | ----------------------------------------------------------------------- | ----------------- |
+| `qwen`            | Qwen3-8B viết danh sách câu gắn ID điều                                 | A, B, C, B2, Full, D |
+| `instructrag-icl` | Llama-3-8B-Instruct, prompt Table 10 dịch tiếng Việt, 2 ví dụ           | Baseline          |
+| `instructrag-ft`  | Llama-3-8B-Instruct train QLoRA kiểu InstructRAG-FT, prompt Table 11 dịch | Baseline-FT       |
+| `mock`            | Bản giả, dùng khi dev và test                                           | -                 |
+
+Hai bộ viết `instructrag-*` chỉ dùng khi đánh giá và đo vận hành. Chúng sinh lý do tự do; adapter lấy các số điều `[i]` trong lý do bằng regex làm `article_ids` và trả một `Claim` chứa câu trả lời cuối. Tách câu hỏi dùng chung kết quả đã lưu của Qwen3-8B, nên 8 điều giống hệt các cấu hình khác. Luôn chạy với `JUDGE=none RETRY=0`.
+
+**Fallback bộ chấm.** `JUDGE_FALLBACK=qwen-8b` bọc bộ chấm chính trong `FallbackJudge` (khai trong `qa`, `main.py` ghép): mỗi lời gọi chấm chờ tối đa `JUDGE_TIMEOUT` giây; quá thời gian hoặc `ModelError` thì chấm lại lời gọi đó bằng Qwen3-8B. Bản dự phòng cũng lỗi thì ném `ModelError`, báo lỗi, không đổi thành `refused` (quy tắc 2). Trace ghi `judge_fallback`. Ngưỡng mặc định 10 giây: một lời gọi chấm của Qwen3-1.7B Q8 trên GPU chỉ sinh vài token JSON, dự kiến dưới 1 giây, nên 10 giây nghĩa là server treo hoặc quá tải. Sau khi đo, đặt lại bằng 3 × P99 model-only của bộ chấm. Khi chạy đánh giá đặt `JUDGE_FALLBACK=none` để cấu hình ablation không bị trộn. Bộ viết không có bản dự phòng: lỗi thì báo lỗi.
+
+**Độ tin cậy thấp.** Câu không qua `ISSUP` bị bỏ; không còn câu nào thì `refused`. Đây là luật nghiệp vụ thay cho mô hình. Khi `partial` hoặc `refused`, giao diện gợi ý hỏi luật sư hoặc cơ quan có thẩm quyền (chuyển cho người).
+
+**Cache câu trả lời.** `CACHE=on` thì trước bước 1 tra `AnswerCache` (Redis, `platform/redis`). Khoá là SHA-256 của `notebook_id`, `Searcher.revision`, `JUDGE`, `RETRY`, `WRITER`, `WRITER_SEED` và câu hỏi đã chuẩn hoá (NFC, chữ thường, gộp khoảng trắng). Trúng thì trả luôn `Answer` đã lưu, sự kiện `result` có `"cached": true`. Chỉ lưu kết quả `answered`, `partial`, `refused`; không lưu lỗi. TTL 24 giờ. Cache chỉ giữ câu và ID điều đã qua `ISSUP`; nguyên văn điều vẫn lấy từ database theo ID (quy tắc 3). Khoá gắn với sổ đã kiểm chủ, nên không lộ câu trả lời giữa các người dùng. Đánh giá và đo latency đặt `CACHE=off`; tỷ lệ trúng cache đo riêng.
+
+`RETRY=1` (mặc định) bật bước 6 bên dưới; `RETRY=0` tắt, chỉ dùng khi chạy ablation. Sản phẩm chính là cấu hình Full: `JUDGE=qwen RETRY=1`. Bảng ablation đầy đủ ở [tieu-chi-danh-gia.md](../topic/tieu-chi-danh-gia.md#36-ma-trận-ablation).
 
 ### Pipeline
 
-1. Tách câu hỏi thành 1-3 ý (Gemini, JSON). Lỗi thì dùng câu gốc. Luôn kèm câu gốc.
+1. Tách câu hỏi thành 1-3 ý (Qwen3-8B, JSON). Lỗi thì dùng câu gốc. Luôn kèm câu gốc.
 2. Tìm 8 điều gần nhất trong sổ.
 3. `ISREL`: giữ tối đa 4 điều.
-4. Gemini viết danh sách câu, mỗi câu gắn ID điều luật.
+4. Qwen3-8B viết danh sách câu, mỗi câu gắn ID điều luật.
 5. `ISSUP`: chấm từng câu với đúng điều được gắn, bỏ câu không đạt.
 6. Nếu không còn điều nào hoặc có câu bị bỏ: viết lại câu tìm kiếm, chạy lại bước 2-5 đúng một lần.
 7. Chọn lượt tốt hơn, rồi quyết định `answered`, `partial` hoặc `refused`.
@@ -164,6 +184,8 @@ async def ask(self, nb_id: int, q: str, emit: Emit) -> Answer:
 
 Kiểm tra thêm bằng code: mọi con số trong câu trả lời phải có trong điều luật được trích.
 
+Trace lưu cho mỗi câu hỏi: điểm cosine của 8 điều tìm được, kết quả `ISREL`, `ISSUP`, số token vào ra của từng lời gọi mô hình (để tính GFLOPs), `judge_fallback`, `cached`. Script drift trong `eval/` đọc các trường này.
+
 ### Bảng
 
 ```sql
@@ -172,6 +194,7 @@ CREATE TABLE qa_logs (
   notebook_id BIGINT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
   question TEXT NOT NULL,
   judge TEXT NOT NULL,
+  writer TEXT NOT NULL,
   status TEXT NOT NULL,
   trace JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -199,6 +222,7 @@ GET    /api/articles/{id}
 GET    /api/admin/users
 POST   /api/admin/users/{id}/temp-password
 DELETE /api/admin/users/{id}
+GET    /metrics                  # Prometheus, Nginx chặn từ ngoài
 ```
 
 - `GET /api/me` trả cả `role` và `created_at`. `GET /api/notebooks` trả thêm số tài liệu của mỗi sổ.
@@ -244,10 +268,21 @@ DELETE /api/admin/users/{id}
 
 Điều luật quá dài thì cắt theo khoản cho vừa 4.096 token.
 
+Gọi Qwen3-8B (`WRITER_URL`) cũng qua endpoint này, tắt suy nghĩ, `response_format` theo JSON schema của từng việc: danh sách ý khi tách, danh sách câu kèm `article_ids` khi viết, danh sách câu tìm khi viết lại. Ngữ cảnh 8.192 token đủ cho 4 điều sau `ISREL`.
+
+Tham số giải mã của bộ viết:
+
+- Tách câu hỏi: `temperature` 0, tách một lần rồi lưu, mọi seed dùng chung.
+- Viết và viết lại câu tìm: lấy mẫu theo tham số Qwen3 khuyên dùng cho chế độ không suy nghĩ (`temperature` 0.7, `top_p` 0.8, `top_k` 20, `min_p` 0), gửi `seed` = `WRITER_SEED`. Model card của Qwen3 khuyên không dùng greedy. Đánh giá chạy `WRITER_SEED` = 1, 2, 3; sản phẩm dùng 1.
+- `instructrag-icl`, `instructrag-ft` trên ALQAC: lấy mẫu theo `generation_config` mặc định của Llama-3-8B-Instruct, cùng ba seed. Tái lập trên PopQA, TriviaQA vẫn greedy như bài gốc.
+- Bộ chấm luôn `temperature` 0.
+
+`llama-server` chạy với `--metrics` để Prometheus đọc tốc độ token và số request đang chờ.
+
 ### Database và cấu hình
 
 ```yaml
-# compose.yaml
+# compose.yaml (phần database; các dịch vụ khác ở bảng dưới)
 services:
   db:
     image: pgvector/pgvector:1.0.0-pg18
@@ -261,6 +296,21 @@ volumes:
   pgdata:
 ```
 
+| Dịch vụ | Việc | Ghi chú |
+| --- | --- | --- |
+| `db` | PostgreSQL + pgvector | Như trên |
+| `redis` | Cache câu trả lời | Không gắn volume: mất cache khi tạo lại là chấp nhận được |
+| `app` | Backend FastAPI | Một tiến trình, có `/metrics` |
+| `nginx` | Gateway: phục vụ web đã build, chuyển `/api` sang `app`, giới hạn tần suất | `proxy_buffering off` cho NDJSON của `/ask`, không đặt `proxy_read_timeout` ngắn, chặn `/metrics` từ ngoài |
+| `judge`, `embed`, `writer` | Ba `llama-server` | Chạy `--metrics` |
+| `prometheus` | Đọc `/metrics` của `app` và ba `llama-server` | |
+| `grafana` | Một dashboard dựng sẵn | Latency P50/P95/P99 theo bước và toàn trình, RPS, tỷ lệ lỗi, tỷ lệ `refused`/`partial`, tỷ lệ fallback, tỷ lệ trúng cache, tokens/giây |
+| `eval` | Chạy đánh giá từ checkpoint GGUF | Profile `eval`, không chạy mặc định |
+
+Cấu hình Nginx, Prometheus và dashboard Grafana để trong `infra/`. Mọi image ghi rõ phiên bản, không dùng `latest`.
+
+Giới hạn tần suất: `/api/notebooks/{id}/ask` 10 request/phút mỗi IP, các route khác 10 request/giây. Đăng nhập và kiểm chủ sổ vẫn do backend làm (quy tắc 1); gateway không xác thực.
+
 `.env`:
 
 ```
@@ -270,8 +320,13 @@ JUDGE=mock
 JUDGE_URL=http://localhost:8080
 RETRY=1
 EMBED_URL=http://localhost:8081
-GEMINI_API_KEY=
-GEMINI_MODEL=
+WRITER=mock
+WRITER_URL=http://localhost:8082
+WRITER_SEED=1
+JUDGE_FALLBACK=none
+JUDGE_TIMEOUT=10
+CACHE=off
+REDIS_URL=redis://localhost:6379/0
 ```
 
 ## web
@@ -291,7 +346,7 @@ Nội dung và bố cục từng màn: [mo-ta-ui.md](mo-ta-ui.md).
 - Tiến trình hỏi đáp dùng `useReducer`, bấm từng bước để xem chi tiết, có nút "Dừng".
 - Trạng thái tài liệu: hỏi lại mỗi 2 giây đến khi `ready` hoặc `failed`.
 - Ghi rõ "Trả lời theo tài liệu bạn tải lên" và "Chỉ tải văn bản luật công khai".
-- Khi demo: FastAPI phục vụ `web/build/client`; đường dẫn không phải `/api` và không trùng file thì trả `index.html`.
+- Khi demo: Nginx phục vụ `web/build/client`; đường dẫn không phải `/api` và không trùng file thì trả `index.html`.
 
 ## training
 
@@ -301,15 +356,31 @@ Nội dung và bố cục từng màn: [mo-ta-ui.md](mo-ta-ui.md).
 - Kiểm tay khoảng 100 mẫu. Loại câu trùng hoặc gần trùng với bộ test.
 - Gộp LoRA, xuất GGUF, đánh giá trên chính bản GGUF.
 - Dữ liệu chỉ cho dùng phi thương mại: không đăng lại dữ liệu, không công khai trọng số.
+- 3 seed, mỗi seed xuất một GGUF. Ghi đường cong loss train/val và GPU-giờ của từng seed.
+
+Baseline-FT (để Baseline và bản nâng cấp có cùng ngân sách huấn luyện):
+
+- Llama-3-8B-Instruct sinh lý do bằng prompt Table 7 (dịch tiếng Việt) trên câu train của ALQAC 2025, đầu vào là câu hỏi, 8 điều do bge-m3 tìm và đáp án chuẩn, theo cách của InstructRAG ([instructrag.md](../paper/phan-tich/instructrag.md) mục 3).
+- Train QLoRA Llama-3-8B-Instruct: đầu vào câu hỏi và 8 điều, đầu ra lý do, prompt Table 11 (dịch). Trần GPU-giờ mỗi seed bằng GPU-giờ thực đo của QLoRA bộ chấm; hết trần thì dừng và ghi số epoch đạt được.
+- 3 seed, gộp LoRA, xuất GGUF Q4_K_M. Loại câu trùng hoặc gần trùng với 220 câu đánh giá.
+- Bài gốc full fine-tune trên 4 H100; ở đây dùng QLoRA để giữ cùng ngân sách, phải nêu khi diễn giải.
 
 ## eval
 
 200 câu trên ALQAC 2025: 120 câu một điều, 30 câu nhiều điều, 50 câu bẫy (ẩn điều luật đúng). Dùng riêng 20 câu để chỉnh prompt.
 
-Các cấu hình ablation, giao thức, tái lập InstructRAG và đo vận hành: [thiet-ke.md](thiet-ke.md#6-tái-lập-nâng-cấp-và-đánh-giá) mục 6-7. Các bản dùng chung kho luật, bộ tìm kiếm và kết quả tách câu hỏi (tách một lần, lưu lại).
+Các cấu hình ablation, giao thức, tái lập InstructRAG và đo vận hành: [tieu-chi-danh-gia.md](../topic/tieu-chi-danh-gia.md) mục 2.4, 3, 4. Các bản dùng chung kho luật, bộ tìm kiếm và kết quả tách câu hỏi (tách một lần, lưu lại).
 
 Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm (báo riêng cho câu nhiều điều). Phân tích 10-20 câu sai.
 
-Kết quả mỗi cấu hình ghi vào `eval/results/<cấu hình>/`: config, log, kết quả từng câu.
+Kết quả mỗi cấu hình ghi vào `eval/results/<cấu hình>/seed-<n>/`: config, log, kết quả từng câu.
+
+Đo vận hành và drift, cùng trong `eval/` (thư viện riêng ở `eval/requirements.txt`, không vào backend):
+
+- `eval/bench/latency.py`: model-only, gọi thẳng từng `llama-server`.
+- `eval/bench/locustfile.py`: Locust gọi `/ask` qua Nginx, đọc luồng NDJSON đến dòng `result`, ghi thời gian toàn trình.
+- `eval/bench/power.py`: đọc công suất GPU từ `nvidia-smi` mỗi 100 ms trong lúc đo, tính Wh/request.
+- `eval/bench/flops.py`: GFLOPs mỗi câu từ số token trong trace.
+- `eval/drift.py`: PSI và kiểm định KS theo tuần trên `qa_logs`.
 
 Nếu máy không chạy nổi Qwen: backend xuất các cặp cần chấm ra JSONL, Kaggle chấm theo lô, backend đọc lại.

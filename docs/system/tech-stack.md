@@ -9,10 +9,10 @@ Tài liệu này nêu công nghệ dùng trong dự án và lý do chọn. Đị
 | Web | React Router, TypeScript, Vite |
 | Backend | Python, FastAPI, modular monolith |
 | Database | PostgreSQL 18, pgvector |
-| Mô hình chạy tại chỗ | Qwen3-1.7B và bge-m3 (GGUF) qua `llama-server` |
-| Mô hình qua API | Gemini |
+| Mô hình chạy tại chỗ | Qwen3-8B, Qwen3-1.7B và bge-m3 (GGUF) qua `llama-server`; không dùng API mô hình đóng |
 | Huấn luyện | QLoRA trên Kaggle |
-| Đánh giá | Script Python |
+| Đánh giá | Script Python, Locust (đo tải) |
+| Vận hành | Nginx (gateway), Redis (cache), Prometheus + Grafana (giám sát) |
 
 Backend, huấn luyện và đánh giá dùng chung một ngôn ngữ. Khi chạy, backend là một tiến trình FastAPI duy nhất.
 
@@ -27,7 +27,8 @@ Backend, huấn luyện và đánh giá dùng chung một ngôn ngữ. Khi chạ
 | `yoyo-migrations` | Migration database | Migration là file SQL, dễ đọc |
 | `bcrypt` | Băm mật khẩu | Thư viện nhỏ, chỉ làm một việc |
 | `httpx` | Gọi `llama-server` | Client HTTP `async` |
-| `google-genai` | Gọi Gemini API | SDK Python chính thức của Google |
+| `redis` | Cache câu trả lời | Bản `asyncio` có sẵn trong thư viện |
+| `prometheus-client` | Xuất `/metrics` | Thư viện chuẩn của Prometheus cho Python |
 | `python-docx` | Đọc DOCX | |
 | `python-multipart` | Nhận file tải lên | FastAPI cần để đọc form |
 | `pydantic-settings` | Đọc cấu hình từ `.env` | Đi kèm Pydantic |
@@ -50,7 +51,7 @@ Backend, huấn luyện và đánh giá dùng chung một ngôn ngữ. Khi chạ
 
 Không dùng framework CSS, thư viện giao diện, thư viện icon, thư viện store hay thư viện gọi API. Chỉ `lib/api.ts` gọi backend.
 
-Khi demo, FastAPI phục vụ luôn thư mục build của web, không cần server web riêng.
+Khi demo, Nginx phục vụ thư mục build của web và chuyển `/api` sang backend.
 
 ## Database
 
@@ -63,14 +64,15 @@ Khi demo, FastAPI phục vụ luôn thư mục build của web, không cần ser
 
 | Mô hình | Việc | Nơi chạy |
 | --- | --- | --- |
-| Gemini | Tách câu hỏi, viết câu trả lời, viết lại câu tìm kiếm | API của Google |
+| Qwen3-8B (GGUF Q4_K_M) | Tách câu hỏi, viết câu trả lời, viết lại câu tìm kiếm | `llama-server`, cổng 8082 |
 | Qwen3-1.7B (GGUF) | Chấm liên quan (`ISREL`) và căn cứ (`ISSUP`) | `llama-server`, cổng 8080 |
 | bge-m3 (GGUF) | Tạo vector cho điều luật và câu hỏi | `llama-server`, cổng 8081 |
 
-- Gemini lo ngôn ngữ, Qwen lo kiểm chứng. Code backend quyết định trả lời hay từ chối.
-- Qwen chạy tại chỗ vì đây là mô hình nhóm tự huấn luyện.
-- Máy phát triển dùng GTX 1650 4GB: Qwen chạy trên GPU, bge-m3 chạy trên CPU.
-- Biến `JUDGE` đổi mô hình chấm: `none`, `qwen-base`, `qwen`, `gemini`, `mock`.
+- Qwen3-8B lo ngôn ngữ, Qwen3-1.7B lo kiểm chứng. Code backend quyết định trả lời hay từ chối.
+- Mọi mô hình chạy tại chỗ để kết quả tái lập được, không phụ thuộc API đóng. Qwen3-8B cùng họ với bộ chấm, giấy phép Apache 2.0, có tiếng Việt.
+- Máy phát triển dùng GTX 1650 4GB: Qwen3-1.7B chạy trên GPU, bge-m3 chạy trên CPU. Qwen3-8B chạy CPU (chậm) hoặc trên máy có GPU ≥ 8 GB; hằng ngày dùng `WRITER=mock`.
+- Biến `JUDGE` đổi mô hình chấm: `none`, `qwen-base`, `qwen`, `qwen-8b`, `mock`. Biến `WRITER` đổi mô hình viết: `qwen`, `instructrag-icl`, `instructrag-ft`, `mock`.
+- Baseline và Baseline-FT dùng Llama-3-8B-Instruct GGUF Q4_K_M qua `llama-server`, chỉ khi đánh giá và đo vận hành.
 
 So sánh cách tìm kiếm: [tim-kiem-bge-m3-va-bm25.md](tim-kiem-bge-m3-va-bm25.md).
 
@@ -78,10 +80,10 @@ So sánh cách tìm kiếm: [tim-kiem-bge-m3-va-bm25.md](tim-kiem-bge-m3-va-bm25
 
 | Phần | Công nghệ | Ghi chú |
 | --- | --- | --- |
-| `training/` | Notebook QLoRA trên Kaggle | Khoảng 2.000 mẫu Có/Không, gộp LoRA rồi xuất GGUF |
-| `eval/` | Script Python | 200 câu trên ALQAC 2025, 7 cấu hình ablation ([thiet-ke.md](thiet-ke.md#63-ablation) mục 6.3) |
+| `training/` | Notebook QLoRA trên Kaggle | Bộ chấm: khoảng 2.000 mẫu Có/Không; Baseline-FT: lý do trên câu train ALQAC. 3 seed mỗi loại, gộp LoRA rồi xuất GGUF |
+| `eval/` | Script Python | 200 câu trên ALQAC 2025, 8 cấu hình ablation ([tieu-chi-danh-gia.md](../topic/tieu-chi-danh-gia.md#36-ma-trận-ablation) mục 3.6), 3 seed; đo tải bằng Locust, thư viện riêng ở `eval/requirements.txt` |
 
-Môi trường Python quản lý bằng `uv` và `requirements.txt`. File ở gốc hiện có `pandas`, `seaborn`, `matplotlib`.
+Môi trường Python quản lý bằng `uv` và `requirements.txt`. File ở gốc hiện có `pandas`, `seaborn`, `matplotlib`. Mọi file `requirements.txt` khoá phiên bản `==` (tạo bằng `uv pip compile`).
 
 ## Đóng gói và CI/CD
 
@@ -90,15 +92,19 @@ Git quản lý mã nguồn, Docker đóng gói và chạy hệ thống. Phần n
 | Thành phần | Cách chạy |
 | --- | --- |
 | Database | Container `db` trong `compose.yaml` |
-| Backend và web | Một image `app`, build nhiều tầng |
-| Qwen, bge-m3 | Khi phát triển: `llama-server` chạy ngoài Docker. Khi demo: hai dịch vụ `llama-server` trong `compose.yaml` ([thiet-ke.md](thiet-ke.md#7-vận-hành) mục 7) |
+| Backend | Image `app` từ `python:3.12-slim` |
+| Web và gateway | Image `nginx`: build web bằng Node, chép vào image Nginx |
+| Cache | Container `redis` |
+| Giám sát | Container `prometheus`, `grafana`; cấu hình trong `infra/` |
+| Qwen, bge-m3 | Khi phát triển: `llama-server` chạy ngoài Docker. Khi demo: ba dịch vụ `llama-server` trong `compose.yaml` ([tieu-chi-danh-gia.md](../topic/tieu-chi-danh-gia.md#53-repository-mã-nguồn) mục 5.3) |
 
-- `Dockerfile` ở gốc: build web bằng Node; image cuối từ `python:3.12-slim`, cài `poppler-utils` (có `pdftotext`) và `backend/requirements.txt`, chứa `backend/` và `web/build/client`.
+- `Dockerfile` của `app`: từ `python:3.12-slim`, cài `poppler-utils` (có `pdftotext`) và `backend/requirements.txt`, chứa `backend/`. Image `nginx` build nhiều tầng: Node build web, tầng cuối là Nginx chứa `web/build/client` và `infra/nginx.conf`.
+- Mọi image ghi rõ phiên bản, không dùng `latest`.
 - Hằng ngày vẫn dùng `uvicorn --reload` và `npm run dev`, Docker chỉ chạy database. Image `app` dùng cho demo và triển khai.
-- `.dockerignore` loại `.env`, `.venv/`, `data/`, `datasets/`, dữ liệu huấn luyện và trọng số mô hình. Khoá API truyền vào lúc chạy, không đưa vào image.
+- `.dockerignore` loại `.env`, `.venv/`, `data/`, `datasets/`, dữ liệu huấn luyện và trọng số mô hình. Bí mật truyền vào lúc chạy, không đưa vào image.
 - `data/uploads/` gắn bằng volume để không mất file khi tạo lại container.
 - Trong container, database ở host `db`, không phải `localhost`. Muốn gọi `llama-server` trên máy chủ thì phải cấu hình thêm địa chỉ cho cả hai phía.
-- CI sau này: chạy `ruff check`, `pytest`, build web, build image. CI không cần mô hình hay khoá Gemini vì test dùng bản giả.
+- CI sau này: chạy `ruff check`, `pytest`, build web, build image. CI không cần mô hình vì test dùng bản giả.
 
 ## Công cụ cần cài
 
@@ -110,10 +116,10 @@ Git quản lý mã nguồn, Docker đóng gói và chạy hệ thống. Phần n
 | `llama-server` (llama.cpp) | Chạy Qwen và bge-m3 |
 | `pdftotext` (gói `poppler-utils`) | Đọc PDF |
 
-Cần thêm khoá Gemini API, đặt trong `.env`. Lệnh chạy hệ thống ở [README](../../README.md#cài-đặt-và-chạy).
+Lệnh chạy hệ thống ở [README](../../README.md#cài-đặt-và-chạy).
 
 ## Còn phải xác nhận
 
-- Tên mô hình Gemini và hạn mức, dự kiến `gemini-3.5-flash-lite`.
+- Máy có GPU ≥ 8 GB để chạy Qwen3-8B cùng bộ chấm khi chạy end-to-end.
 - Làm thêm BM25 (`pg_textsearch`) hay không. Đây là phần cắt đầu tiên nếu trễ.
 - Phiên bản Node.js và các thư viện: chốt khi tạo `backend/requirements.txt` và `package.json`.

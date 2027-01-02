@@ -135,7 +135,7 @@ Baseline được tác giả chạy lại và báo số cao hơn giữa số g�
 
 ### 5.2. Ngưỡng tái lập cho ULex (sai số tương đối ≤ 5%)
 
-ULex chỉ tái lập trên PopQA và TriviaQA (thiết kế mục 6.1). Khoảng chấp nhận tính từ số của Table 3:
+ULex chỉ tái lập trên PopQA và TriviaQA (tieu-chi-danh-gia.md mục 2.4). Khoảng chấp nhận tính từ số của Table 3:
 
 | Dòng | Tập | Reported | Khoảng ±5% |
 | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ Nhận xét: mức tăng của ICL so với Few-shot trên PopQA chỉ 1,1 đi�
 
 ## 7. Áp dụng vào ULex
 
-### 7.1. Tái lập (thiết kế mục 6.1, thư mục `training/` và `eval/`)
+### 7.1. Tái lập (tieu-chi-danh-gia.md mục 2.4, thư mục `training/` và `eval/`)
 
 - Không train lại, vì bản gốc cần 4 H100. Dùng checkpoint chính thức `meng-lab/PopQA-InstructRAG-FT`, `meng-lab/TriviaQA-InstructRAG-FT` và InstructRAG-ICL không train. Tên checkpoint lấy từ thiết kế, bài không nêu.
 - Chạy trên Kaggle 2×T4, vLLM chia mô hình ra hai GPU, fp16, với tập con PopQA và TriviaQA. Dùng đúng passage tìm sẵn top 5, prompt và độ đo accuracy của repo gốc.
@@ -227,7 +227,7 @@ Nhận xét: mức tăng của ICL so với Few-shot trên PopQA chỉ 1,1 đi�
 | Cách train | Full FT, 4 H100 | QLoRA trên Kaggle, 3 seed, xuất GGUF Q8 | Vừa phần cứng; báo trung bình ± độ lệch chuẩn, khắc phục việc bài không báo phương sai |
 | Retriever | Contriever, DPR, GTR, BM25 trên Wikipedia | bge-m3 trên điều luật trong sổ, quét hết bằng pgvector | Đa ngôn ngữ; mỗi sổ chỉ vài nghìn điều |
 
-### 7.4. Vai trò trong ablation và so sánh (thiết kế mục 6.3, 7)
+### 7.4. Vai trò trong ablation và so sánh (tieu-chi-danh-gia.md mục 3.6, 4)
 
 - Baseline: InstructRAG-ICL trên Llama-3-8B-Instruct, nhận cùng 8 điều do bge-m3 tìm. Chỉ số đo trên 200 câu ALQAC 2025. Full phải vượt Baseline rõ rệt, có kiểm định thống kê.
 - Trên tập con PopQA: Full phải bằng hoặc hơn InstructRAG-FT về accuracy, hoặc ngang nhưng dùng ít hơn ít nhất 30% bộ nhớ GPU. Báo thêm tỷ lệ từ chối, vì InstructRAG không từ chối. Lưu ý: accuracy theo substring thiên vị câu dài (mục 6.1), nên câu trả lời ngắn hoặc từ chối của Full sẽ bị thiệt; cần nêu điều này khi diễn giải.

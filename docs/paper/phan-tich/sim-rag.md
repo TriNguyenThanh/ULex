@@ -221,10 +221,10 @@ Dấu ~ là đọc xấp xỉ từ đồ thị; chỉ 47.2 và mức tăng 10.1 
 | Ý tưởng từ SIM-RAG | Chỗ dùng trong ULex | Căn cứ trong thiết kế |
 | --- | --- | --- |
 | Critic riêng, nhỏ, tách khỏi mô hình viết; không tự phê bình | Gemini viết, Qwen3-1.7B (QLoRA) chấm qua interface `Judge` | `CLAUDE.md` mục "Vai trò của AI"; `module.md` mục `qa` |
-| Critic nhỏ đã train tốt hơn LLM lớn tự chấm (Figure 4) | Cấu hình D (`JUDGE=gemini`) để so với Full (`JUDGE=qwen`) | `thiet-ke.md` mục 6.3 |
+| Critic nhỏ đã train tốt hơn LLM lớn tự chấm (Figure 4) | Cấu hình D (`JUDGE=gemini`) để so với Full (`JUDGE=qwen`) | `tieu-chi-danh-gia.md` mục 3.6 |
 | Phân loại nhị phân dạng sinh token (Equation 1) | Qwen trả JSON `{"result": boolean}`, temperature 0, tắt thinking | `module.md` mục `platform` |
 | Thiếu căn cứ thì tìm thêm | Bước 6: không còn điều nào hoặc có câu bị `ISSUP` bỏ thì viết lại truy vấn, chạy lại bước 2-5 | `module.md` pipeline `qa`; `RETRY=1` |
-| Ma trận nhầm lẫn để xem Critic sai kiểu gì (Figure 3) | Ma trận nhầm lẫn cho `ISREL`, `ISSUP` và quyết định cuối | `thiet-ke.md` mục 6.5 |
+| Ma trận nhầm lẫn để xem Critic sai kiểu gì (Figure 3) | Ma trận nhầm lẫn cho `ISREL`, `ISSUP` và quyết định cuối | `tieu-chi-danh-gia.md` mục 3.5 |
 | Over-Retrieval làm hại (Figure 1) | Lý do giới hạn số lượt tìm | Quy tắc 6 trong `CLAUDE.md` |
 
 ### 7.2. ULex thay đổi gì và vì sao
@@ -238,7 +238,7 @@ Dấu ~ là đọc xấp xỉ từ đồ thị; chỉ 47.2 và mức tăng 10.1 
   - Không được dùng câu trả lời của Gemini để train Qwen (mục "Không làm" trong `CLAUDE.md`). Self-Practicing với Gemini làm Reasoner sẽ vi phạm điều này.
   - Sổ do người dùng tự thêm, không có sẵn cặp (Q, A) cho từng sổ.
   - Critic của SIM-RAG gắn với Reasoner và Retriever (Mục 5.1). Judge của ULex chỉ nhìn (điều luật, câu), nên đổi mô hình Gemini hay thêm luật mới không cần train lại ("Thêm luật mới không cần train lại Qwen", mục `ingest`).
-- Đo từ chối: SIM-RAG không có chỉ số từ chối. ULex đo riêng từ chối đúng và từ chối nhầm, có 50 câu bẫy (`thiet-ke.md` mục 6.4-6.5). Đây chính là điểm yếu nhóm thấy ở Figure 3 (Critic bác nhiều câu đúng).
+- Đo từ chối: SIM-RAG không có chỉ số từ chối. ULex đo riêng từ chối đúng và từ chối nhầm, có 50 câu bẫy (`tieu-chi-danh-gia.md` mục 3.3, 3.5). Đây chính là điểm yếu nhóm thấy ở Figure 3 (Critic bác nhiều câu đúng).
 - Mô hình và tài nguyên: Flan-T5 thay bằng Qwen3-1.7B QLoRA, chạy GGUF Q8 qua `llama-server`, vừa GTX 1650 4GB khi dev.
 
 ### 7.3. Phần không dùng

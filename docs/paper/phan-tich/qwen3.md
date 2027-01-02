@@ -260,9 +260,9 @@ Lưu ý tên gọi: `qwen-base` trong ULex là Qwen3-1.7B post-trained chưa fin
 
 ### 7.2. Vì sao chọn 1.7B
 
-- Máy dev là GTX 1650 4GB, Qwen chạy GPU (`-ngl 99`), bge-m3 chạy CPU. Bài không nêu dung lượng; nhóm ước lượng Q8_0 tốn khoảng 1 byte mỗi tham số, tức cỡ 2 GB cho 1.7B. 4B (36 lớp) sẽ sát hoặc vượt 4GB. Dung lượng GGUF và VRAM đỉnh phải đo thật (thiết kế mục 7).
+- Máy dev là GTX 1650 4GB, Qwen chạy GPU (`-ngl 99`), bge-m3 chạy CPU. Bài không nêu dung lượng; nhóm ước lượng Q8_0 tốn khoảng 1 byte mỗi tham số, tức cỡ 2 GB cho 1.7B. 4B (36 lớp) sẽ sát hoặc vượt 4GB. Dung lượng GGUF và VRAM đỉnh phải đo thật (tieu-chi-danh-gia.md mục 4).
 - 1.7B hơn hẳn 0.6B về tiếng Việt: 27,6 so với 18,4 ở non-thinking (Table 33); INCLUDE tiếng Việt 60,0 so với 36,4.
-- Phục vụ giả thuyết M1: mô hình nhỏ train riêng chấm đúng hơn và nhẹ hơn Llama-3-8B fp16 của InstructRAG (thiết kế mục 6.2). Tham số và VRAM là cột bắt buộc trong bảng ablation.
+- Phục vụ giả thuyết M1: mô hình nhỏ train riêng chấm đúng hơn và nhẹ hơn Llama-3-8B fp16 của InstructRAG (thiet-ke.md mục 6). Tham số và VRAM là cột bắt buộc trong bảng ablation.
 - QLoRA 1.7B vừa với Kaggle, train được 3 seed trong lịch 5-7/1.
 
 ### 7.3. Vì sao tắt thinking
@@ -281,7 +281,7 @@ Lưu ý tên gọi: `qwen-base` trong ULex là Qwen3-1.7B post-trained chưa fin
 - Bản train: QLoRA trên Kaggle, khoảng 2.000 mẫu Có/Không (`ISREL` từ VLSP 2025 NLI, `ISSUP` từ ViLegalNLI), 3 seed. Gộp LoRA, xuất GGUF, đánh giá trên chính bản GGUF (module.md, mục training).
 - Dữ liệu train chỉ cho dùng phi thương mại nên không công khai trọng số, dù Apache 2.0 cho phép phát hành mô hình gốc.
 - Dự phòng: máy không chạy nổi Qwen thì xuất cặp cần chấm ra JSONL, chấm theo lô trên Kaggle. Qwen hỏng thì người vận hành đổi sang `JUDGE=gemini`; lỗi Qwen là lỗi, không đổi thành `refused`.
-- Đo vận hành trên Kaggle T4, cùng `llama-server` GGUF Q8, báo P50/P95/P99, VRAM đỉnh, dung lượng GGUF (thiết kế mục 7).
+- Đo vận hành trên Kaggle T4, cùng `llama-server` GGUF Q8, báo P50/P95/P99, VRAM đỉnh, dung lượng GGUF (tieu-chi-danh-gia.md mục 4).
 
 ### 7.5. Phần không dùng
 

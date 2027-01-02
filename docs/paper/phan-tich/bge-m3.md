@@ -260,7 +260,7 @@ Cấu hình và lý do:
 - Ngữ cảnh: lệnh chạy `-c 8192 -b 8192 -ub 8192` khớp giới hạn 8.192 token của bài, đủ cho hầu hết một điều luật. Điều dài hơn 8.192 token thì bài thừa nhận chưa khảo sát (Limitations).
 - Không index HNSW: mỗi sổ chỉ vài nghìn điều, quét hết là đủ (CLAUDE.md). Kết quả là tìm chính xác, không sai số do ANN.
 - Chạy CPU trên máy dev (`-ngl 0`), GGUF Q8_0 (`gpustack/bge-m3-GGUF:Q8_0`), gọi qua `EMBED_URL`. Tài liệu thiết kế chưa ghi endpoint cụ thể.
-- Bộ tìm kiếm giữ cố định cho mọi cấu hình ablation, kể cả Baseline InstructRAG-ICL nhận cùng 8 điều do bge-m3 tìm (thiet-ke.md mục 6.3, 6.5). Vì vậy chênh lệch giữa các cấu hình không đến từ retrieval.
+- Bộ tìm kiếm giữ cố định cho mọi cấu hình ablation, kể cả Baseline InstructRAG-ICL nhận cùng 8 điều do bge-m3 tìm (tieu-chi-danh-gia.md mục 3.5, 3.6). Vì vậy chênh lệch giữa các cấu hình không đến từ retrieval.
 
 Lý do chọn bge-m3, dựa trên bài:
 
@@ -280,7 +280,7 @@ Lý do chọn bge-m3, dựa trên bài:
 
 ### 7.3. Rủi ro và cách kiểm
 
-- Bài không có số Việt-Việt và không có số cho miền luật Việt. Chất lượng tìm trong ULex phải tự đo bằng chỉ số "tìm đủ điều" trên 200 câu ALQAC 2025 (thiet-ke.md mục 6.4, 6.5).
-- Dense dễ lẫn các điều gần giống nhau và kém với số hiệu luật (tim-kiem-bge-m3-va-bm25.md). Bằng chứng gián tiếp: ở MLDR, sparse và BM25 hơn dense (Table 3). Khi phân tích câu sai, nhóm "tìm sót" (thiet-ke.md mục 6.5) là nơi kiểm rủi ro này.
+- Bài không có số Việt-Việt và không có số cho miền luật Việt. Chất lượng tìm trong ULex phải tự đo bằng chỉ số "tìm đủ điều" trên 200 câu ALQAC 2025 (tieu-chi-danh-gia.md mục 3.3, 3.5).
+- Dense dễ lẫn các điều gần giống nhau và kém với số hiệu luật (tim-kiem-bge-m3-va-bm25.md). Bằng chứng gián tiếp: ở MLDR, sparse và BM25 hơn dense (Table 3). Khi phân tích câu sai, nhóm "tìm sót" (tieu-chi-danh-gia.md mục 3.5) là nơi kiểm rủi ro này.
 - Lượng tử hoá Q8_0 chưa được bài đánh giá. Điểm trong báo cáo của nhóm phải ghi rõ là đo trên bản GGUF.
-- bge-m3 chạy CPU, tạo vector cho cả văn bản luật có thể chậm khi nạp. Thời gian này nên ghi trong phần đo vận hành (thiet-ke.md mục 7).
+- bge-m3 chạy CPU, tạo vector cho cả văn bản luật có thể chậm khi nạp. Thời gian này nên ghi trong phần đo vận hành (tieu-chi-danh-gia.md mục 4).

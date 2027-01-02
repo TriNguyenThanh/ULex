@@ -196,14 +196,14 @@ Train thêm trên văn bản luật làm mô hình trả lời tự tin hơn và
 | Ý từ bài | Chỗ dùng trong ULex | Cách dùng |
 | --- | --- | --- |
 | Partial Context: giấu điều cầu nối, đúng duy nhất là từ chối | `eval`, 50 câu bẫy (ẩn điều luật đúng) | Cùng ý tưởng. Dùng Table 5 làm lập luận vì sao cần câu bẫy: đủ căn cứ thì mô hình đúng 80-86% nhưng thiếu căn cứ thì bịa 45-57% |
-| Tách Correct / Wrong / Abstain (Table 8) | `eval`, chỉ số "từ chối đúng", "từ chối nhầm" | Full Context Abstain tương ứng "từ chối nhầm"; Partial Correct tương ứng "từ chối đúng". Báo riêng cho câu nhiều điều như thiết kế mục 6.5 |
+| Tách Correct / Wrong / Abstain (Table 8) | `eval`, chỉ số "từ chối đúng", "từ chối nhầm" | Full Context Abstain tương ứng "từ chối nhầm"; Partial Correct tương ứng "từ chối đúng". Báo riêng cho câu nhiều điều như tieu-chi-danh-gia.md mục 3.5 |
 | Recall@K trên tập điều vàng | `eval`, chỉ số "tìm đủ điều" | Đo trên 30 câu nhiều điều của ALQAC; báo riêng, điều bài chưa làm |
 | BGE-M3 dense là retriever đơn tốt nhất; BM25 kém, RRF không giúp (Table 4) | `retrieval` | Ủng hộ lựa chọn bge-m3 là cách tìm chính, BM25 để cuối và cắt đầu tiên nếu trễ (`tim-kiem-bge-m3-va-bm25.md`). Lưu ý đây là kết quả trên tiếng Hàn |
 | Tách theo đơn vị cấu trúc, không cắt cửa sổ cố định | `ingest` | ULex tách theo dòng "Điều N.", cùng nguyên tắc |
 | Mô hình tự quyết dễ bịa, kể cả GPT-4o chỉ từ chối đúng 72.10% | `qa`, `decide()` | Ủng hộ quy tắc "code quyết định, không để mô hình tự quyết" và bắt buộc qua `ISSUP` |
 | CPT làm giảm khả năng từ chối (Figure 3) | `training`, ablation | Cảnh báo cho M1: train Qwen3-1.7B có thể làm mô hình dễ nói "Có" hơn. Phải xem ma trận nhầm lẫn `ISSUP` và kết quả câu bẫy của C so với B, không chỉ accuracy |
 | Metric từ vựng không phản ánh độ đúng pháp lý (Table 9) | `eval` | Không dùng ROUGE/BERTScore làm chỉ số chính; ULex đo trích đúng điều và quyết định từ chối |
-| Hai người chấm độc lập, báo κ (κ = 0.88) | `eval`, dữ liệu tự làm | Cùng cách với thiết kế mục 6.4: 20% mẫu gán kép, mục tiêu κ ≥ 0,6 |
+| Hai người chấm độc lập, báo κ (κ = 0.88) | `eval`, dữ liệu tự làm | Cùng cách với tieu-chi-danh-gia.md mục 3.3: 20% mẫu gán kép, mục tiêu κ ≥ 0,6 |
 
 ### 7.2. ULex khác bài thế nào và vì sao
 

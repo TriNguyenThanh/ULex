@@ -198,11 +198,11 @@ Phần dùng:
 
 | Thành phần của bài | Dùng ở ULex | Căn cứ trong thiết kế |
 | --- | --- | --- |
-| NF4 + Double Quantization | Nạp Qwen3-1.7B 4-bit khi train trên Kaggle | thiet-ke 6.2 (M1), module `training` |
+| NF4 + Double Quantization | Nạp Qwen3-1.7B 4-bit khi train trên Kaggle | thiet-ke 6 (M1), module `training` |
 | LoRA trên mọi lớp linear | Cấu hình khởi điểm, theo Figure 2 | Thiết kế chưa chốt lớp, rank |
 | Chỉ tính loss trên phần trả lời | Loss chỉ trên phần đầu ra (kết quả Có/Không), không trên prompt | Theo Table 10; thiết kế chưa ghi |
 | Paged optimizer, gradient checkpointing | Phòng tràn bộ nhớ khi điều luật dài (cắt tới 4.096 token) | module `platform` (giới hạn 4.096 token) |
-| Chất lượng hơn số lượng | Khoảng 2.000 mẫu, kiểm tay 100 mẫu, loại câu trùng hoặc gần trùng với test | module `training`, thiet-ke 6.4 |
+| Chất lượng hơn số lượng | Khoảng 2.000 mẫu, kiểm tay 100 mẫu, loại câu trùng hoặc gần trùng với test | module `training`, tieu-chi-danh-gia 3.3 |
 
 Quy trình dự kiến (theo `module.md` mục training và `thiet-ke.md` mục 6):
 
@@ -226,19 +226,19 @@ Cấu hình khởi điểm đề xuất (lấy từ bài, nhóm còn phải dò 
 | r / α / dropout | 64 / 16 / 0,1 | B.2 (mô hình tới 13B) |
 | Learning rate | 2e-4, lịch hằng số | Table 9, B.2 |
 | Max grad norm | 0,3 | B.2 |
-| Seed | 3 seed, báo trung bình ± độ lệch chuẩn | thiet-ke 6.5 |
+| Seed | 3 seed, báo trung bình ± độ lệch chuẩn | tieu-chi-danh-gia 3.5 |
 
 Ràng buộc từ thiết kế phải giữ khi train:
 
 - Prompt chấm trong backend giống hệt lúc train, tắt chế độ suy nghĩ của Qwen3 (`CLAUDE.md` quy tắc 8). Lúc chạy backend gửi `temperature: 0`, `enable_thinking: false` và `response_format` JSON `{"result": boolean}` (module `platform`). Mẫu train cần cùng chat template và cùng dạng đầu ra này.
 - Đánh giá trên bản GGUF, không trên adapter ở 4-bit (module `training`). Điều này bù cho hạn chế "lượng tử hoá lần hai" ở mục 6.
 - Không dùng câu trả lời của Gemini làm dữ liệu train (`CLAUDE.md`, mục "Không làm").
-- Không công khai trọng số, không đăng lại dữ liệu (module `training`); GGUF chỉ chia sẻ riêng cho giảng viên (thiet-ke 7).
-- Nếu train không kịp, dùng `JUDGE=gemini` làm sản phẩm và báo cáo trung thực (thiet-ke mục kế hoạch).
+- Không công khai trọng số, không đăng lại dữ liệu (module `training`); GGUF chỉ chia sẻ riêng cho giảng viên (tieu-chi-danh-gia 5.3).
+- Nếu train không kịp, dùng `JUDGE=gemini` làm sản phẩm và báo cáo trung thực (thiet-ke mục 7).
 
 Phần không dùng:
 
 - Guanaco, OASST1, FLAN v2, Alpaca và các tập instruction tiếng Anh.
-- Đánh giá chatbot bằng GPT-4, Elo, Vicuna benchmark. ULex đánh giá bằng accuracy, F1 trên NLI và chỉ số trên ALQAC 2025 (thiet-ke 6.5).
+- Đánh giá chatbot bằng GPT-4, Elo, Vicuna benchmark. ULex đánh giá bằng accuracy, F1 trên NLI và chỉ số trên ALQAC 2025 (tieu-chi-danh-gia 3.5).
 - Kết quả cỡ 33B, 65B và mục tiêu GPU 48 GB; ULex chỉ cần mô hình 1,7B.
 - Code repo `artidoro/qlora` không bắt buộc; thiết kế không nêu thư viện train cụ thể. Thêm thư viện vào `training/` cần hỏi trước theo quy tắc dự án.

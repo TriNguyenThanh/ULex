@@ -4,6 +4,7 @@ File mới đặt đúng chỗ theo layout này (thiết kế mục 2, 3). Khôn
 
 ```
 compose.yaml
+infra/                    # cấu hình Nginx, Prometheus, dashboard Grafana
 backend/
   requirements.txt
   migrations/             # yoyo, file SQL
@@ -16,13 +17,14 @@ backend/
     retrieval/            # tìm điều, điều dẫn chiếu
     qa/                   # hỏi đáp, quyết định       (qa_logs)
     httpapi/              # nhận request, trả JSON
-    platform/             # gemini, llamacpp, pdftext, postgres
+    platform/             # gemini, llamacpp, pdftext, postgres, redis
 web/app/
   routes.ts, routes/
   components/             # chỉ hiển thị
   lib/api.ts              # nơi DUY NHẤT gọi backend
 training/                 # notebook QLoRA
-eval/                     # script Python đánh giá
+eval/                     # script Python đánh giá, drift.py; thư viện riêng ở eval/requirements.txt
+  bench/                  # đo vận hành: latency.py, locustfile.py, power.py, flops.py
 docs/
 ```
 

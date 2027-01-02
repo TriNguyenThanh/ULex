@@ -16,6 +16,7 @@
     "google-genai",
     "httpx",
     "pgvector",
+    "prometheus-client",
     "psycopg",
     "psycopg-pool",
     "pydantic",
@@ -24,8 +25,10 @@
     "pytest-asyncio",
     "python-docx",
     "python-multipart",
+    "redis",
     "ruff",
     "uvicorn",
     "yoyo-migrations"
-  ]
+  ],
+  "eval": ["locust"]
 }

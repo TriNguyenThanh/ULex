@@ -12,7 +12,7 @@ Dựa trên **InstructRAG (ICLR 2025)**: thay lý do tự do bằng mô hình ch
 
 | Thành phần | Vai trò |
 | --- | --- |
-| Gemini API | Tách câu hỏi, viết câu trả lời, viết lại câu tìm kiếm |
+| Qwen3-8B | Tách câu hỏi, viết câu trả lời, viết lại câu tìm kiếm |
 | Qwen3-1.7B (QLoRA) | Chấm `ISREL` và `ISSUP` |
 | bge-m3 | Tạo vector để tìm điều luật |
 | Code backend | Quyết định trả lời hay từ chối |
@@ -28,7 +28,7 @@ Kết quả trả về là một trong ba trạng thái: trả lời đủ, tr�
 
 ## Môi trường
 
-Máy phát triển dùng GTX 1650 4GB: Qwen chạy trên GPU, bge-m3 chạy trên CPU. Huấn luyện trên Kaggle với khoảng 2.000 mẫu.
+Máy phát triển dùng GTX 1650 4GB: Qwen3-1.7B chạy trên GPU, bge-m3 chạy trên CPU, Qwen3-8B chạy CPU hoặc trên máy có GPU ≥ 8 GB. Mọi mô hình chạy tại chỗ. Huấn luyện trên Kaggle với khoảng 2.000 mẫu.
 
 ## Đánh giá
 
@@ -39,13 +39,14 @@ Các cấu hình ablation:
 | Cấu hình | Mô hình chấm | Tìm lại |
 | --- | --- | --- |
 | Baseline | InstructRAG-ICL (Llama-3-8B) gốc, không chấm riêng | Không |
+| Baseline-FT | Llama-3-8B train QLoRA kiểu InstructRAG-FT, cùng ngân sách với bộ chấm, không chấm riêng | Không |
 | A | Không chấm | Không |
 | B | Qwen gốc | Không |
 | B2 | Qwen gốc | Có |
 | C | Qwen đã huấn luyện | Không |
 | Full | Qwen đã huấn luyện (sản phẩm chính) | Có |
-| D | Gemini, để tham khảo | Có |
+| D | Qwen3-8B (mô hình viết) tự chấm, để tham khảo | Có |
 
-Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Ngoài ra so Full với InstructRAG trên tập con PopQA.
+Mọi cấu hình chạy 3 seed. Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Ngoài ra so Full với InstructRAG trên tập con PopQA.
 
 Thiết kế chung: [thiet-ke.md](thiet-ke.md). Chi tiết module: [module.md](module.md). Pipeline và bài báo nguồn của từng bước: [pipeline-va-bai-bao.md](pipeline-va-bai-bao.md).

@@ -172,8 +172,8 @@ Bài không có mục "Limitations" riêng. Các ý dưới đây lấy từ m�
 
 | Phần của bài | Dùng ở đâu trong ULex | Căn cứ thiết kế |
 | --- | --- | --- |
-| Cặp premise-hypothesis có nhãn | Train nhãn `ISSUP` cho Qwen3-1.7B bằng QLoRA trên Kaggle | thiet-ke.md mục 6.2 (M1), 6.4; module.md mục `training` |
-| Tập test của ViLegalNLI | Đo "accuracy và F1 của mô hình chấm trên tập test NLI", lập ma trận nhầm lẫn cho `ISSUP` | thiet-ke.md mục 6.5 |
+| Cặp premise-hypothesis có nhãn | Train nhãn `ISSUP` cho Qwen3-1.7B bằng QLoRA trên Kaggle | thiet-ke.md mục 6 (M1), tieu-chi-danh-gia.md mục 3.3; module.md mục `training` |
+| Tập test của ViLegalNLI | Đo "accuracy và F1 của mô hình chấm trên tập test NLI", lập ma trận nhầm lẫn cho `ISSUP` | tieu-chi-danh-gia.md mục 3.5 |
 | Table 14 | Mốc so sánh khi báo kết quả chấm: Qwen2.5 few-shot 90,72% acc, Gemma-2 fine-tune 83,74%, CafeBERT 87,49% | Bối cảnh cho báo cáo |
 | Chia theo premise (mục 4.1.8) | Giữ nguyên chia train/dev/test gốc khi lấy mẫu, để không rò rỉ sang test | module.md: "Loại câu trùng hoặc gần trùng với bộ test" |
 
@@ -193,7 +193,7 @@ Theo module.md, `ISSUP` nhận (điều luật + phát biểu) và trả Có/Kh�
 
 ### 7.3. Lấy mẫu
 
-- Thiết kế cần tổng khoảng 2.000 mẫu Có/Không cho cả `ISREL` (VLSP 2025 NLI) và `ISSUP` (ViLegalNLI) (thiet-ke.md mục 6.4). Bài cho 34.121 mẫu train, dư nhiều.
+- Thiết kế cần tổng khoảng 2.000 mẫu Có/Không cho cả `ISREL` (VLSP 2025 NLI) và `ISSUP` (ViLegalNLI) (tieu-chi-danh-gia.md mục 3.3). Bài cho 34.121 mẫu train, dư nhiều.
 - Nên lấy cân bằng hai nhãn, vì bài không công bố phân bố nhãn và Entailment kém chắc hơn (Table 7).
 - Nên rải đều các lĩnh vực trong Table 10, vì một vài lĩnh vực chiếm phần lớn (Table 11).
 - Nằm trong khoảng 100 mẫu kiểm tay của nhóm (module.md mục `training`). Ưu tiên soát mẫu Entailment và các luật sinh 6-9, nơi bài báo lỗi nhiều nhất (Table 16).
@@ -203,7 +203,7 @@ Theo module.md, `ISSUP` nhận (điều luật + phát biểu) và trả Có/Kh�
 - **Quyền tải chưa có.** CLAUDE.md ghi quyền tải ViLegalNLI còn phải xác nhận; bài chỉ cấp dữ liệu theo yêu cầu. Nếu không được thì theo CLAUDE.md quay về Zalo Legal 2021. Nếu được thì tuân theo module.md: phi thương mại, không đăng lại dữ liệu, không công khai trọng số.
 - **Hypothesis do Gemini sinh.** CLAUDE.md cấm "dùng câu trả lời của Gemini để train Qwen (điều khoản Gemini)". ViLegalNLI không phải câu trả lời của Gemini trong ULex, nhưng hypothesis là đầu ra Gemini-2.5 Flash (mục 4.1.5). Nhóm cần xác nhận điều khoản trước khi train; nhóm chưa kết luận được từ bài.
 - **Lệch độ dài premise.** Train trên câu khoản/điểm nhưng chấm trên cả điều. Cần đo riêng trên 100 mẫu kiểm tay hoặc trên ALQAC để thấy ảnh hưởng, không chỉ dựa vào test ViLegalNLI.
-- **Qwen gốc có thể từ chối nhiều.** Bài thấy Qwen2.5 zero-shot nghiêng về Non-entailment (Table 16, Type 4). Cấu hình B (`JUDGE=qwen-base`) có thể bỏ nhiều câu, tăng từ chối nhầm. Đây là điều cần kiểm khi so C với B (thiet-ke.md mục 6.3).
+- **Qwen gốc có thể từ chối nhiều.** Bài thấy Qwen2.5 zero-shot nghiêng về Non-entailment (Table 16, Type 4). Cấu hình B (`JUDGE=qwen-base`) có thể bỏ nhiều câu, tăng từ chối nhầm. Đây là điều cần kiểm khi so C với B (tieu-chi-danh-gia.md mục 3.6).
 
 ### 7.5. Phần không dùng
 

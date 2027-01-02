@@ -33,15 +33,15 @@ Tính năng:
 
 Thiết kế mở rộng InstructRAG (ICLR 2025): thêm mô hình chấm riêng, từ chối khi thiếu căn cứ và một vòng tìm lại. Mô hình viết và mô hình chấm là hai mô hình riêng.
 
-1. Gemini tách câu hỏi thành 1-3 ý. Câu hỏi gốc luôn được giữ để tìm kiếm.
+1. Qwen3-8B tách câu hỏi thành 1-3 ý. Câu hỏi gốc luôn được giữ để tìm kiếm.
 2. bge-m3 và pgvector tìm 8 điều gần nhất trong sổ.
 3. Qwen chấm độ liên quan (`ISREL`), giữ tối đa 4 điều.
-4. Gemini viết câu trả lời, mỗi câu gắn ID điều luật.
+4. Qwen3-8B viết câu trả lời, mỗi câu gắn ID điều luật.
 5. Qwen chấm căn cứ (`ISSUP`) từng câu, bỏ câu không đạt.
 6. Nếu không còn điều nào hoặc có câu bị bỏ, viết lại câu tìm kiếm và chạy lại bước 2-5 đúng một lần.
 7. Code backend quyết định `answered`, `partial` hoặc `refused`.
 
-Khi Qwen hoặc Gemini gặp lỗi kỹ thuật, hệ thống báo lỗi chứ không trả `refused`.
+Khi một mô hình gặp lỗi kỹ thuật, hệ thống báo lỗi chứ không trả `refused`.
 
 ## Công nghệ
 
@@ -52,18 +52,19 @@ Khi Qwen hoặc Gemini gặp lỗi kỹ thuật, hệ thống báo lỗi chứ k
 | Database | PostgreSQL 18, pgvector |
 | Mô hình chấm | Qwen3-1.7B (QLoRA), GGUF qua `llama-server` |
 | Mô hình vector | bge-m3, GGUF qua `llama-server` |
-| Mô hình viết | Gemini API |
+| Mô hình viết | Qwen3-8B, GGUF qua `llama-server` |
 
 ## Cài đặt và chạy
 
 Các lệnh dưới đây là quy trình dự kiến. Chúng **chưa chạy được** cho đến khi có `compose.yaml`, `backend/` và `web/`.
 
-Yêu cầu: Docker, Python 3.12, `uv`, Node.js, `llama-server` (llama.cpp), `pdftotext`, khoá Gemini API. Cấu hình phát triển đang nhắm tới là GTX 1650 4GB: Qwen chạy trên GPU, bge-m3 chạy trên CPU.
+Yêu cầu: Docker, Python 3.12, `uv`, Node.js, `llama-server` (llama.cpp), `pdftotext`. Cấu hình phát triển đang nhắm tới là GTX 1650 4GB: Qwen3-1.7B chạy trên GPU, bge-m3 chạy trên CPU; Qwen3-8B chạy CPU (chậm) hoặc trên máy có GPU ≥ 8 GB.
 
 ```bash
-docker compose up -d
+docker compose up -d db redis          # chỉ database và cache; cả hệ thống: docker compose up
 llama-server -hf Qwen/Qwen3-1.7B-GGUF:Q8_0 --port 8080 -ngl 99 -c 4096 -np 1
 llama-server -hf gpustack/bge-m3-GGUF:Q8_0 --port 8081 --embeddings --pooling cls -ngl 0 -c 8192 -b 8192 -ub 8192
+llama-server -hf Qwen/Qwen3-8B-GGUF:Q4_K_M --port 8082 -ngl 0 -c 8192 -np 1   # GPU ≥ 8 GB: -ngl 99
 cd backend && uv venv && uv pip install -r requirements.txt   # lần đầu
 cd backend && uv run uvicorn ulex.main:app --reload --port 3000
 cd web && npm run dev                 # cổng 5173, proxy /api sang 3000
@@ -83,10 +84,15 @@ Mỗi lệnh chạy ở một terminal riêng, tính từ thư mục gốc.
 | `JUDGE_URL` | Địa chỉ `llama-server` của Qwen | `http://localhost:8080` |
 | `RETRY` | Bật (`1`) hoặc tắt (`0`) vòng tìm lại | `1` |
 | `EMBED_URL` | Địa chỉ `llama-server` của bge-m3 | `http://localhost:8081` |
-| `GEMINI_API_KEY` | Khoá Gemini, chỉ nằm ở backend | `<khoá>` |
-| `GEMINI_MODEL` | Tên mô hình Gemini | `<tên mô hình>` |
+| `WRITER` | Chọn mô hình viết (`qwen`, `instructrag-icl`, `instructrag-ft` hoặc `mock`) | `mock` |
+| `WRITER_URL` | Địa chỉ `llama-server` của bộ viết | `http://localhost:8082` |
+| `WRITER_SEED` | Seed lấy mẫu của bộ viết | `1` |
+| `JUDGE_FALLBACK` | Bộ chấm dự phòng khi bộ chính lỗi hoặc quá thời gian (`qwen-8b` hoặc `none`) | `none` |
+| `JUDGE_TIMEOUT` | Số giây chờ mỗi lời gọi chấm trước khi chuyển dự phòng | `10` |
+| `CACHE` | Bật (`on`) hoặc tắt (`off`) cache câu trả lời | `off` |
+| `REDIS_URL` | Địa chỉ Redis | `redis://localhost:6379/0` |
 
-Khi phát triển có thể dùng `JUDGE=gemini` hoặc `JUDGE=mock` để không phải bật Qwen.
+Khi phát triển có thể dùng `WRITER=mock` và `JUDGE=mock` để không phải bật Qwen.
 
 ### Công cụ Python
 
@@ -115,15 +121,18 @@ Danh sách đầy đủ các route ở [phần httpapi của tài liệu module]
 
 | Cấu hình | `JUDGE` | `RETRY` | Mô tả |
 | --- | --- | --- | --- |
-| Baseline | - | - | InstructRAG-ICL (Llama-3-8B) gốc, nhận cùng 8 điều |
+| Baseline | `none` | `0` | InstructRAG-ICL (Llama-3-8B) gốc, nhận cùng 8 điều (`WRITER=instructrag-icl`) |
+| Baseline-FT | `none` | `0` | Llama-3-8B train QLoRA kiểu InstructRAG-FT, cùng trần GPU-giờ với bộ chấm (`WRITER=instructrag-ft`) |
 | A | `none` | `0` | Không chấm |
 | B | `qwen-base` | `0` | Qwen gốc chấm |
 | B2 | `qwen-base` | `1` | Qwen gốc chấm, có tìm lại |
 | C | `qwen` | `0` | Qwen đã huấn luyện chấm |
 | Full | `qwen` | `1` | Qwen đã huấn luyện chấm, có tìm lại (sản phẩm chính) |
-| D | `gemini` | `1` | Gemini chấm, để tham khảo |
+| D | `qwen-8b` | `1` | Qwen3-8B (bộ viết) tự chấm, để tham khảo |
 
-Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Ngoài ra so Full với InstructRAG trên tập con PopQA. Chưa có kết quả đo. Chi tiết ở [thiết kế mục 6](docs/system/thiet-ke.md#6-tái-lập-nâng-cấp-và-đánh-giá).
+Mọi cấu hình chạy 3 seed (`WRITER_SEED` = 1, 2, 3).
+
+Chỉ số: trích đúng điều, tìm đủ điều, từ chối đúng, từ chối nhầm. Ngoài ra so Full với InstructRAG trên tập con PopQA. Chưa có kết quả đo. Chi tiết ở [tiêu chí đánh giá](docs/topic/tieu-chi-danh-gia.md).
 
 ## Cấu trúc thư mục dự kiến
 
@@ -147,7 +156,8 @@ docs/        Tài liệu thiết kế và bài báo tham khảo
 - [Pipeline và bài báo nguồn](docs/system/pipeline-va-bai-bao.md)
 - [Sơ đồ hệ thống](docs/system/diagram/)
 - [Bài báo tham khảo](docs/paper/README.md)
-- [Hướng dẫn đồ án của môn](docs/topic/HD_DoAnCuoiKy_HocMayCoBan_HK1_2026-2027.pdf)
+- [Hướng dẫn đồ án của môn](docs/topic/topic.md) ([bản PDF](docs/topic/HD_DoAnCuoiKy_HocMayCoBan_HK1_2026-2027.pdf))
+- [Tiêu chí đánh giá ULex](docs/topic/tieu-chi-danh-gia.md)
 - [Quy tắc dự án](CLAUDE.md)
 
 ## Dữ liệu
